@@ -1,0 +1,16 @@
+<svg width="150" height="150" viewBox="0 0 150 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_g_9_308)">
+<circle cx="74.9717" cy="74.9714" r="64" fill="black" fill-opacity="0.3"/>
+</g>
+<defs>
+<filter id="filter0_g_9_308" x="0.000250816" y="6.67572e-06" width="149.943" height="149.943" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.045572914183139801 0.045572914183139801" numOctaves="3" seed="908" />
+<feDisplacementMap in="shape" scale="21.94285774230957" xChannelSelector="R" yChannelSelector="G" result="displacedImage" width="100%" height="100%" />
+<feMerge result="effect1_texture_9_308">
+<feMergeNode in="displacedImage"/>
+</feMerge>
+</filter>
+</defs>
+</svg>

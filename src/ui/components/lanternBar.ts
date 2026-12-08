@@ -1,0 +1,22 @@
+import { h } from '../dom';
+import { icon } from './icon';
+
+/** Полоса света фонаря (вверху по центру). fraction 1 → полная, 0 → погас. Мало света — полоса мерцает. */
+export class LanternBar {
+  readonly el: HTMLElement;
+  private readonly fill: HTMLElement;
+  private last = -1;
+
+  constructor() {
+    this.fill = h('div.lantern__fill');
+    this.el = h('div.lantern', {}, h('div.lantern__track', {}, this.fill), icon('ui.icon.lantern', 'lantern__icon'));
+  }
+
+  set(fraction: number, lit: boolean): void {
+    const f = Math.round(fraction * 1000) / 1000;
+    if (f === this.last) return;
+    this.last = f;
+    this.fill.style.transform = `scaleX(${f})`;
+    this.el.classList.toggle('is-out', !lit && f <= 0);
+  }
+}

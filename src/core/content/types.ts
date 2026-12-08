@@ -1,0 +1,125 @@
+import type { Point } from '../gesture/types';
+import type { SpeedScale } from '../reel/scoring';
+
+/**
+ * Схема данных контента. Все сущности — со стабильными строковыми ID (латиница, kebab-case):
+ * ID попадает в сохранения, его НЕЛЬЗЯ менять после релиза (только добавлять новые).
+ * Данные лежат в src/content/*. Новая рыба/фигура/зона/улучшение — строка данных, без правки сцен.
+ * Поля, которые задаёт автор и которые ещё не заданы, — необязательные (не придумывать значения).
+ */
+
+/** ID ассета из реестра (src/assets/manifest.ts), например 'fish.herring'. */
+export type AssetId = string;
+
+export type RarityId = 'common' | 'uncommon' | 'rare' | 'legendary';
+
+/** Фигура в трюме: строки клеток, '#' — занято, '.' — пусто. Пример: ['##', '#.']. */
+export type CellShape = readonly string[];
+
+export interface FishStats {
+  zone: string;
+  rarity: RarityId;
+  hp: number;
+  /** Время на вываживание, с: не снял HP — рыба срывается. */
+  reelTimeSec: number;
+  price: number;
+  holdShape: CellShape;
+  /** Пул фигур вываживания (ID из figures). */
+  figures: readonly string[];
+}
+
+export interface FishDef {
+  id: string;
+  /** Номер в коллекции (как в именах файлов иллюстраций). */
+  num: number;
+  name: string;
+  image: AssetId;
+  /** Числа баланса — автор (game-concept 15.1). Пока не заданы — undefined. */
+  stats?: FishStats;
+}
+
+export interface ZoneDef {
+  id: string;
+  name: string;
+  /** Порядок удалённости от деревни: 0 — ближняя. */
+  order: number;
+  /**
+   * Чем открывается: null — доступна сразу; ID улучшения лодки; undefined — ещё не решено автором (15.3).
+   */
+  unlockedBy?: string | null;
+}
+
+/** Фигура вываживания: контур для обводки одним штрихом. */
+export interface FigureDef {
+  id: string;
+  name: string;
+  /** Подсказка, как рисовать (для отладки и обучения). */
+  hint: string;
+  /** Идеальный контур (y вниз, масштаб любой — вписывается в зону рисования). */
+  path: readonly Point[];
+  closed: boolean;
+  /** Норма времени: у каждой фигуры своя шкала скорости. */
+  speed: SpeedScale;
+  /** Уровень сложности (набор по уровням утверждает автор в п. 3). */
+  tier?: number;
+  /** true — заглушка из прототипа magic-fishing. */
+  placeholder?: boolean;
+}
+
+export type UpgradeKind = 'boat' | 'rod' | 'gear';
+
+/** Эффект уровня улучшения (game-concept, раздел 9). Новый тип эффекта — добавить сюда и в применение эффектов. */
+export type UpgradeEffect =
+  | { type: 'zoneAccess'; zone: string }
+  | { type: 'holdShape'; shape: CellShape }
+  | { type: 'boatSpeed'; value: number }
+  | { type: 'rodDamage'; value: number }
+  | { type: 'luck'; value: number }
+  | { type: 'voyageReady' };
+
+export interface UpgradeLevel {
+  price: number;
+  effects: readonly UpgradeEffect[];
+}
+
+export interface UpgradeDef {
+  id: string;
+  kind: UpgradeKind;
+  name: string;
+  levels: readonly UpgradeLevel[];
+}
+
+/** Находка в море: записка, реликвия, обломок с историей. Тексты — автор. */
+export interface FindingDef {
+  id: string;
+  title: string;
+  text: string;
+  image?: AssetId;
+  zone?: string;
+}
+
+export type OrderKind = 'deliverFish' | 'retrieveItem';
+
+/** Поручение жителя (п. 4). Тексты — автор. */
+export interface OrderDef {
+  id: string;
+  kind: OrderKind;
+  title: string;
+  text: string;
+  /** deliverFish: какие рыбы и сколько. */
+  fish?: readonly { fishId: string; count: number }[];
+  /** retrieveItem: какая находка (устройство — открытый вопрос 15.4). */
+  findingId?: string;
+  reward: number;
+}
+
+export interface GameContent {
+  fish: readonly FishDef[];
+  zones: readonly ZoneDef[];
+  figures: readonly FigureDef[];
+  upgrades: readonly UpgradeDef[];
+  findings: readonly FindingDef[];
+  orders: readonly OrderDef[];
+  /** Формы трюма: 'start' — стартовая; улучшения лодки ссылаются на свои формы через эффект holdShape. */
+  holds: Readonly<Record<string, CellShape>>;
+}

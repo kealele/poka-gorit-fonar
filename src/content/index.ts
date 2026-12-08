@@ -1,0 +1,21 @@
+import type { GameContent } from '@core/content/types';
+import { FIGURES } from './figures';
+import { FINDINGS } from './findings';
+import { FISH } from './fish';
+import { HOLDS } from './holds';
+import { ORDERS } from './orders';
+import { UPGRADES } from './upgrades';
+import { ZONES } from './zones';
+
+/** Весь контент игры одним объектом — передаётся в модель (в тестах можно подставить свой). */
+export const CONTENT: GameContent = {
+  fish: FISH,
+  zones: ZONES,
+  figures: FIGURES,
+  upgrades: UPGRADES,
+  findings: FINDINGS,
+  orders: ORDERS,
+  holds: HOLDS,
+};
+
+export { TEXTS } from './texts';

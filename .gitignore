@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.lnk
+.claude/settings.local.json
+*.log
+.DS_Store
+Thumbs.db
+
+# Материалы автора, которые не публикуются (решение 2026-12-08): лежат только локально
+assets/figma-screens/
+Пока горит фонарь — концепция игры.pdf
