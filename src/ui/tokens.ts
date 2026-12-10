@@ -55,8 +55,11 @@ export const TOKENS = {
     strokeGreen: '#00FF11',
     strokeYellow: '#FFFF00',
     strokeRed: '#FF0000',
-    /** Штрих во время рисования и контур фигуры «водой» (≈). */
+    /** Штрих во время рисования (Figma «Рисунок»). */
     strokeDrawing: '#FFFFFF',
+    /** Контур фигуры (Figma «Вываживание»): белый, полупрозрачный — прозрачность в anim/config `reel.contourAlpha`. */
+    figure: '#FFFFFF',
+    /** Вода в эффектах: брызги, круги на воде (≈). */
     contour: '#DDF6FF',
 
     // --- Мир ---
