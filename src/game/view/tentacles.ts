@@ -1,4 +1,5 @@
 import type * as Phaser from 'phaser';
+import { assetEntry } from '../../assets/registry';
 import type { AnimConfig } from '../anim/config';
 import { DEPTH } from './boatView';
 import { makeVisual } from './visual';
@@ -30,10 +31,14 @@ export class Tentacles {
         .setDepth(DEPTH.light + 1);
       // Наклон к лодке: «смыкаются» над ней.
       const base = a + Math.PI / 2 + Math.PI;
-      img.setRotation(base).setScale(c.scale, 0).setAlpha(0.95);
+      // Размер — по worldSize из реестра (картинка любого разрешения), c.scale — множитель из конфига анимаций.
+      const e = assetEntry('world.tentacle');
+      const fit = (e?.kind === 'image' && e.worldSize ? e.worldSize : Math.max(img.width, img.height)) / Math.max(img.width, img.height);
+      const s = c.scale * fit;
+      img.setRotation(base).setScale(s, 0).setAlpha(0.95);
       this.scene.tweens.add({
         targets: img,
-        scaleY: c.scale * (0.8 + Math.random() * 0.4),
+        scaleY: s * (0.8 + Math.random() * 0.4),
         duration: c.riseMs,
         delay: i * c.staggerMs,
         ease: 'Back.easeOut',

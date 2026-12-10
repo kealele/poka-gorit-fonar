@@ -6,17 +6,32 @@ import { type PanelSkin, panel } from './panel';
 export function hudButton(opts: {
   skin: PanelSkin;
   icon: string;
-  key: string;
+  /** Хоткей на плашке (только ПК); нет — кнопка без подсказки клавиши. */
+  key?: string;
+  /** Круглая плашка хоткея (сумка в Figma). */
+  keyRound?: boolean;
   label: string;
   className: string;
   onPress: () => void;
 }): HTMLButtonElement {
   const btn = h(
     'button.hud-button',
-    { type: 'button', ariaLabel: `${opts.label} (${opts.key})`, title: `${opts.label} [${opts.key}]` },
+    {
+      type: 'button',
+      ariaLabel: opts.key ? `${opts.label} (${opts.key})` : opts.label,
+      title: opts.key ? `${opts.label} [${opts.key}]` : opts.label,
+    },
     panel(opts.skin, 'hud-button__panel', icon(opts.icon, 'hud-button__icon')),
-    keycap(opts.key),
   );
+  if (opts.key) {
+    const k = keycap(opts.key);
+    if (opts.keyRound) {
+      k.classList.add('keycap--round');
+      k.classList.remove('keycap--asset');
+      k.querySelector('.keycap__bg')?.remove();
+    }
+    btn.append(k);
+  }
   btn.classList.add(...opts.className.split(' '));
   btn.addEventListener('click', (e) => {
     e.preventDefault();

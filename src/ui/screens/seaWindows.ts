@@ -1,66 +1,51 @@
 import { TEXTS } from '@content/texts';
 import type { GameModel } from '@core/model/game';
-import { assetUrl, stretchUrl } from '../../assets/registry';
-import { keycap } from '../components/icon';
+import { assetUrl } from '../../assets/registry';
+import { hasUiAsset } from '../assetVars';
+import { button } from '../components/button';
 import { panel } from '../components/panel';
+import { ModalWindow } from '../components/window';
 import { h } from '../dom';
 import { formatMoney } from '../format';
 
-/** Кнопка в стиле макета «Награда»: серая / зелёная (SVG-фон из Figma). */
-function lootButton(kind: 'gray' | 'green', label: string, onclick: () => void, key?: string): HTMLButtonElement {
-  const url = stretchUrl(`ui.button.${kind}`);
-  const b = h(
-    `button.loot-btn.loot-btn--${kind}`,
-    { type: 'button', onclick, style: url ? { backgroundImage: `url("${url}")` } : {} },
-    label,
-  );
-  if (key) b.append(keycap(key));
-  return b;
-}
-
 /**
  * Окно улова (макет «Награда»): иллюстрация рыбы, название, цена, «Отпустить» (серая) и «Забрать» (зелёная).
- * Появляется с «рывком» рыбы; Enter — забрать.
+ * По центру экрана (трюм выезжает справа и окно не закрывает). Рыба «выныривает»; Enter — забрать.
  */
 export class LootWindow {
-  readonly el: HTMLElement;
+  readonly window: ModalWindow;
   private readonly img: HTMLImageElement;
   private readonly name: HTMLElement;
   private readonly price: HTMLElement;
   private readonly offs: (() => void)[] = [];
 
   constructor(private readonly model: GameModel) {
+    this.window = new ModalWindow({ className: 'loot', onEnter: () => model.sea.takeLoot() });
     this.img = h('img.loot__fish', { alt: '', draggable: false });
-    this.name = h('div.loot__name');
-    this.price = h('div.loot__price');
-    this.el = h(
-      'div.loot',
-      {},
-      panel(
-        'big',
-        'loot__panel',
-        h(
-          'div.loot__body',
-          {},
-          this.img,
-          this.name,
-          this.price,
-          h(
-            'div.loot__buttons',
-            {},
-            lootButton('gray', TEXTS.loot.release, () => model.sea.releaseLoot()),
-            lootButton('green', TEXTS.loot.take, () => model.sea.takeLoot(), TEXTS.keys.accept),
-          ),
-        ),
+    this.name = h('div.loot__name.type-title');
+    this.price = h('div.loot__price.type-price');
+    this.window.body.append(
+      this.img,
+      this.name,
+      this.price,
+      h('div.window__spacer'),
+      h(
+        'div.window__actions',
+        {},
+        button({ label: TEXTS.loot.release, variant: 'gray', onPress: () => model.sea.releaseLoot() }),
+        button({ label: TEXTS.loot.take, variant: 'green', key: TEXTS.keys.accept, onPress: () => model.sea.takeLoot() }),
       ),
     );
     this.offs.push(
       model.events.on('fish:caught', (e) => this.show(e.fishId, e.price)),
-      model.events.on('loot:taken', () => this.hide()),
-      model.events.on('loot:released', () => this.hide()),
-      model.events.on('night:ended', () => this.hide()),
+      model.events.on('loot:taken', () => this.window.close()),
+      model.events.on('loot:released', () => this.window.close()),
+      model.events.on('night:ended', () => this.window.close()),
     );
-    window.addEventListener('keydown', this.onKey);
+  }
+
+  get el(): HTMLElement {
+    return this.window.el;
   }
 
   private show(fishId: string, price: number): void {
@@ -69,32 +54,18 @@ export class LootWindow {
     if (url) this.img.src = url;
     this.name.textContent = fish?.name ?? fishId;
     this.price.textContent = formatMoney(price);
-    this.el.classList.remove('is-open');
-    void this.el.offsetWidth;
-    this.el.classList.add('is-open');
+    this.window.open(true);
   }
-
-  private hide(): void {
-    this.el.classList.remove('is-open');
-  }
-
-  private readonly onKey = (e: KeyboardEvent): void => {
-    if (!this.el.classList.contains('is-open') || e.repeat) return;
-    if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-      e.preventDefault();
-      this.model.sea.takeLoot();
-    }
-  };
 
   destroy(): void {
     for (const off of this.offs) off();
-    window.removeEventListener('keydown', this.onKey);
+    this.window.destroy();
   }
 }
 
 /** Итоги ночи: вернулся к причалу или тьма забрала улов; «Новая ночь». (До деревни из п. 4.) */
 export class NightSummary {
-  readonly el: HTMLElement;
+  readonly window: ModalWindow;
   private readonly title: HTMLElement;
   private readonly line: HTMLElement;
   private readonly note: HTMLElement;
@@ -102,24 +73,15 @@ export class NightSummary {
   private timer = 0;
 
   constructor(model: GameModel) {
-    this.title = h('div.summary__title');
-    this.line = h('div.summary__line');
-    this.note = h('div.summary__note');
-    this.el = h(
-      'div.summary',
-      {},
-      panel(
-        'big',
-        'summary__panel',
-        h(
-          'div.summary__body',
-          {},
-          this.title,
-          this.line,
-          this.note,
-          lootButton('green', TEXTS.night.again, () => model.startNight(), TEXTS.keys.accept),
-        ),
-      ),
+    this.window = new ModalWindow({ className: 'summary', scrim: true, onEnter: () => model.startNight() });
+    this.title = h('div.summary__title.type-title');
+    this.line = h('div.summary__line.type-body');
+    this.note = h('div.summary__note.type-caption.text-muted');
+    this.window.body.append(
+      this.title,
+      this.line,
+      this.note,
+      button({ label: TEXTS.night.again, variant: 'green', key: TEXTS.keys.accept, onPress: () => model.startNight() }),
     );
     this.offs.push(
       model.events.on('night:ended', (e) => {
@@ -127,57 +89,50 @@ export class NightSummary {
         this.title.textContent = lost ? TEXTS.night.lostTitle : TEXTS.night.returnedTitle;
         this.line.textContent = lost ? TEXTS.night.lostLine(e.fishCount, e.value) : TEXTS.night.catchLine(e.fishCount, e.value);
         this.note.textContent = !lost && e.fishCount > 0 ? TEXTS.night.keepNote : '';
-        this.el.classList.toggle('is-lost', lost);
+        this.window.el.classList.toggle('is-lost', lost);
         // После щупалец и затемнения — с задержкой, чтобы анимация успела (anim/config: night).
         window.clearTimeout(this.timer);
-        this.timer = window.setTimeout(() => this.el.classList.add('is-open'), lost ? 3000 : 600);
+        this.timer = window.setTimeout(() => this.window.open(), lost ? 3000 : 600);
       }),
       model.events.on('night:started', () => {
         window.clearTimeout(this.timer);
-        this.el.classList.remove('is-open');
+        this.window.close();
       }),
     );
-    window.addEventListener('keydown', (e) => {
-      if (this.el.classList.contains('is-open') && (e.code === 'Enter' || e.code === 'NumpadEnter')) model.startNight();
-    });
+  }
+
+  get el(): HTMLElement {
+    return this.window.el;
   }
 }
 
-/** Находка: окно с названием и текстом (тексты — автор), «Дальше». */
+/** Находка: окно с названием и текстом (тексты — автор), «Дальше» (Enter или Esc). */
 export class FindingWindow {
-  readonly el: HTMLElement;
+  readonly window: ModalWindow;
   private readonly title: HTMLElement;
   private readonly text: HTMLElement;
 
   constructor(model: GameModel) {
-    this.title = h('div.finding__title');
-    this.text = h('div.finding__text');
-    this.el = h(
-      'div.finding',
-      {},
-      panel(
-        'big',
-        'finding__panel',
-        h(
-          'div.finding__body',
-          {},
-          h('div.finding__kicker', {}, TEXTS.finding.found),
-          this.title,
-          this.text,
-          lootButton('gray', TEXTS.finding.close, () => this.el.classList.remove('is-open'), TEXTS.keys.accept),
-        ),
-      ),
+    const close = () => this.window.close();
+    this.window = new ModalWindow({ className: 'finding', scrim: true, onEnter: close, onEscape: close });
+    this.title = h('div.finding__title.type-title');
+    this.text = h('div.finding__text.type-body');
+    this.window.body.append(
+      h('div.finding__kicker.type-label', {}, TEXTS.finding.found),
+      this.title,
+      this.text,
+      button({ label: TEXTS.finding.close, variant: 'gray', key: TEXTS.keys.accept, onPress: close }),
     );
     model.events.on('finding:picked', (e) => {
       const f = model.content.findings.find((x) => x.id === e.findingId);
       this.title.textContent = f?.title ?? '';
       this.text.textContent = f?.text ?? '';
-      this.el.classList.add('is-open');
+      this.window.open();
     });
-    window.addEventListener('keydown', (e) => {
-      if (this.el.classList.contains('is-open') && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape'))
-        this.el.classList.remove('is-open');
-    });
+  }
+
+  get el(): HTMLElement {
+    return this.window.el;
   }
 }
 
@@ -188,7 +143,7 @@ export class QuestsPanel {
 
   constructor(private readonly model: GameModel) {
     this.list = h('div.quests__list');
-    this.el = h('div.quests', {}, panel('zone', 'quests__panel', h('div.quests__title', {}, TEXTS.quests.title), this.list));
+    this.el = h('div.quests', {}, panel('box', 'quests__panel', h('div.quests__title', {}, TEXTS.quests.title), this.list));
     this.render();
   }
 
@@ -234,6 +189,7 @@ export class DockPointer {
 
   constructor() {
     this.arrow = h('div.dock-pointer__arrow');
+    if (hasUiAsset('ui.dock.arrow')) this.arrow.classList.add('has-asset');
     this.meters = h('div.dock-pointer__meters');
     this.el = h('div.dock-pointer', {}, h('div.dock-pointer__label', {}, TEXTS.hud.dock), this.meters, this.arrow);
   }

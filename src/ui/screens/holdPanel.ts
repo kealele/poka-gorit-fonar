@@ -2,9 +2,13 @@ import { TEXTS } from '@content/texts';
 import { type Cell, type HoldItem, type Placement, type Rotation, rotateCells, shapeBounds } from '@core/hold/hold';
 import type { GameModel } from '@core/model/game';
 import { assetUrl } from '../../assets/registry';
+import { hasUiAsset } from '../assetVars';
+import { button, setButtonLabel } from '../components/button';
 import { icon, keycap } from '../components/icon';
+import { panel } from '../components/panel';
 import { h } from '../dom';
 import { formatMoney } from '../format';
+import { TOKENS } from '../tokens';
 
 interface DragState {
   pointerId: number;
@@ -23,7 +27,8 @@ interface DragState {
 }
 
 /**
- * Трюм (game-concept.md, раздел 8; макет «Награда»): деревянная панель справа, сетка в форме лодки.
+ * Трюм (game-concept.md, раздел 8; макет «Награда»): деревянная панель 460×656 справа, сетка в форме лодки
+ * (клетка 64, зазор 6), внизу — стоимость улова и действия с выбранной рыбой; «В руке» — отдельная панель слева.
  * Рыба занимает фигуру из клеток, её можно перетаскивать (клетки подсвечиваются: встанет / нет), поворачивать
  * (R или кнопка), выбросить (второе нажатие — подтверждение). Если места нет — рыба «в руке»: переложить, выбросить
  * другую, «Найти место» или отпустить. Правила — в модели (Hold, Sea), здесь только показ и ввод.
@@ -45,6 +50,7 @@ export class HoldPanel {
   private confirmDiscard = false;
   private drag: DragState | null = null;
   private justPlaced: number | null = null;
+  private justRotated: number | null = null;
   private _open = false;
   private readonly offs: (() => void)[] = [];
 
@@ -56,20 +62,24 @@ export class HoldPanel {
     this.itemsLayer = h('div.hold__items');
     this.valueEl = h('div.hold__value');
     this.handSlot = h('div.hold__hand-slot');
-    const btn = (label: string, onclick: () => void, cls = '') => h(`button.hold__btn${cls}`, { type: 'button', onclick }, label);
-    this.autoBtn = btn(TEXTS.hold.autoPlace, () => this.model.sea.autoPlaceHand());
-    this.releaseBtn = btn(TEXTS.loot.release, () => this.model.sea.releaseLoot(), '.hold__btn--gray');
-    this.hand = h(
-      'div.hold__hand',
-      {},
+    this.autoBtn = button({ label: TEXTS.hold.autoPlace, variant: 'green', size: 'sm', onPress: () => this.model.sea.autoPlaceHand() });
+    this.releaseBtn = button({ label: TEXTS.loot.release, variant: 'gray', size: 'sm', onPress: () => this.model.sea.releaseLoot() });
+    this.hand = panel(
+      'box',
+      'hold__hand',
       h('div.hold__hand-title', {}, TEXTS.hold.inHand),
       h('div.hold__hand-note', {}, TEXTS.hints.noRoom),
       this.handSlot,
       h('div.hold__row', {}, this.autoBtn, this.releaseBtn),
     );
-    this.rotateBtn = btn(TEXTS.hold.rotate, () => this.rotateSelected());
-    this.rotateBtn.append(keycap(TEXTS.hold.rotateKey));
-    this.discardBtn = btn(TEXTS.hold.discard, () => this.discardSelected(), '.hold__btn--danger');
+    this.rotateBtn = button({
+      label: TEXTS.hold.rotate,
+      variant: 'gray',
+      size: 'sm',
+      key: TEXTS.hold.rotateKey,
+      onPress: () => this.rotateSelected(),
+    });
+    this.discardBtn = button({ label: TEXTS.hold.discard, variant: 'danger', size: 'sm', onPress: () => this.discardSelected() });
     this.actions = h('div.hold__row.hold__actions', {}, this.rotateBtn, this.discardBtn);
     const close = h(
       'button.hold__close',
@@ -80,21 +90,24 @@ export class HoldPanel {
         onclick: () => this.setOpen(false),
       },
       keycap(TEXTS.keys.hold),
-      icon('ui.icon.cross', 'hold__close-icon'),
+      // Подложка — та же панель small, что у «Причал»/«Квесты», отражённая к правому краю (макет «Награда»).
+      panel('small', 'hold__close-panel', icon('ui.icon.cross', 'hold__close-icon')),
     );
     this.el = h(
       'div.hold',
       {},
       h(
         'div.hold__panel',
-        {},
-        h('div.hold__head', {}, h('div.hold__title', {}, TEXTS.hold.title), this.valueEl),
-        this.hand,
+        { ariaLabel: TEXTS.hold.title },
+        // Стоимость улова и действия — в полосе над сеткой (в макете «Награда» она пустая), сетка остаётся на месте.
+        h('div.hold__foot', {}, this.valueEl, this.actions),
         h('div.hold__board', {}, this.grid, this.itemsLayer),
-        this.actions,
       ),
+      this.hand,
       close,
     );
+    if (hasUiAsset('ui.hold.wood')) this.el.classList.add('has-wood');
+    if (hasUiAsset('ui.hold.cell')) this.el.classList.add('has-cell');
     this.buildGrid();
     this.offs.push(
       model.hold.onChange(() => this.render()),
@@ -175,9 +188,10 @@ export class HoldPanel {
     const sel = this.selected !== null ? hold.get(this.selected) : undefined;
     if (!sel) this.selected = null;
     this.actions.classList.toggle('is-visible', !!sel);
-    this.discardBtn.textContent = this.confirmDiscard ? TEXTS.hold.discardConfirm : TEXTS.hold.discard;
+    setButtonLabel(this.discardBtn, this.confirmDiscard ? TEXTS.hold.discardConfirm : TEXTS.hold.discard);
     this.discardBtn.classList.toggle('is-confirm', this.confirmDiscard);
     this.justPlaced = null;
+    this.justRotated = null;
   }
 
   /** Фигура рыбы: рамка по клеткам + картинка, повёрнутая вместе с фигурой. */
@@ -210,6 +224,7 @@ export class HoldPanel {
     el.style.setProperty('--y', String(it.y));
     if (it.uid === this.selected) el.classList.add('is-selected');
     if (it.uid === this.justPlaced) el.classList.add('is-new');
+    if (it.uid === this.justRotated) el.classList.add('is-rotated');
     el.addEventListener('pointerdown', (e) => this.startDrag(e, it.uid, it.fishId, it.rot, el));
     return el;
   }
@@ -360,7 +375,7 @@ export class HoldPanel {
 
   private rotateSelected(): void {
     if (this.selected === null) return;
-    this.model.rotateFish(this.selected);
+    if (this.model.rotateFish(this.selected)) this.justRotated = this.selected;
     this.render();
   }
 
@@ -377,7 +392,7 @@ export class HoldPanel {
     this.confirmDiscard = false;
     if (el) {
       el.classList.add('is-gone');
-      setTimeout(() => this.model.discardFish(uid), 220);
+      setTimeout(() => this.model.discardFish(uid), TOKENS.motion.slow);
     } else this.model.discardFish(uid);
   }
 

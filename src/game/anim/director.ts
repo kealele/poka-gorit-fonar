@@ -6,6 +6,11 @@ import type { CameraRig } from './cameraRig';
 import { type AnimConfig, pick } from './config';
 
 export const FX_TEXTURES = { dot: 'fx.dot', ring: 'fx.ring' } as const;
+/**
+ * Радиус кольца в текстуре, px. Текстура 512×512 — с запасом: круги на воде показываются крупнее, чем нарисованы,
+ * и при меньшей текстуре края «пиксельные». Масштаб кольца радиуса r в мире = r / FX_RING_RADIUS.
+ */
+export const FX_RING_RADIUS = 256;
 
 /** Текстуры эффектов рисуются кодом (не ассеты): точка для брызг и кольцо для кругов на воде. */
 export function ensureFxTextures(scene: Phaser.Scene): void {
@@ -16,8 +21,9 @@ export function ensureFxTextures(scene: Phaser.Scene): void {
   }
   if (!scene.textures.exists(FX_TEXTURES.ring)) {
     const g = scene.make.graphics({}, false);
-    g.lineStyle(4, 0xffffff, 1).strokeCircle(64, 64, 60);
-    g.generateTexture(FX_TEXTURES.ring, 128, 128).destroy();
+    // Пропорции прежнего кольца 128 px (линия 4, радиус 60), увеличенные в 4 раза.
+    g.lineStyle(16, 0xffffff, 1).strokeCircle(FX_RING_RADIUS, FX_RING_RADIUS, FX_RING_RADIUS - 16);
+    g.generateTexture(FX_TEXTURES.ring, FX_RING_RADIUS * 2, FX_RING_RADIUS * 2).destroy();
   }
 }
 
@@ -50,6 +56,15 @@ export class AnimationDirector {
       events.on('fish:caught', () => this.zoomBack()),
       events.on('fish:escaped', () => this.zoomBack()),
       events.on('night:started', () => this.scene.cameras.main.fadeIn(this.ms(this.cfg().night.fadeInMs))),
+      // Отпустил рыбу — она уходит в воду там, где шёл бой.
+      events.on('loot:released', () => {
+        const f = this.focus();
+        this.splash(f.x, f.y, this.cfg().splash.releaseStrength);
+      }),
+      // Вернулся к причалу — ночь мягко гаснет под окном итогов (тьма — своя анимация, darkness:taken).
+      events.on('night:ended', (e) => {
+        if (e.reason === 'returned') this.scene.cameras.main.fade(this.ms(this.cfg().night.returnFadeMs), 0, 0, 0);
+      }),
       // Щупальца поднимаются (сцена), затем экран темнеет.
       events.on('darkness:taken', () =>
         this.scene.time.delayedCall(this.cfg().night.lostFadeDelayMs, () =>
@@ -140,11 +155,16 @@ export class AnimationDirector {
 
   rings(x: number, y: number, n: number, ms: number, scale: number, ease: string, alpha: number): void {
     for (let i = 0; i < n; i++) {
-      const ring = this.scene.add.image(x, y, FX_TEXTURES.ring).setScale(0.15).setAlpha(alpha).setDepth(49);
+      const k = 64 / FX_RING_RADIUS;
+      const ring = this.scene.add
+        .image(x, y, FX_TEXTURES.ring)
+        .setScale(0.15 * k)
+        .setAlpha(alpha)
+        .setDepth(49);
       ring.setTint(hex(TOKENS.color.contour));
       this.scene.tweens.add({
         targets: ring,
-        scale: scale * (1 - i * 0.25) * 0.5,
+        scale: scale * (1 - i * 0.25) * 0.5 * k,
         alpha: 0,
         duration: ms,
         delay: i * (ms / 3),

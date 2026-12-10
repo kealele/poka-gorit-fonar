@@ -1,0 +1,274 @@
+/* Витрина дизайн-системы (?ds). Только токены: var(--color-…), var(--type-…), var(--space-…). */
+
+.ds {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: var(--color-sea);
+  color: var(--color-text);
+  font-family: var(--font-text);
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: auto;
+  pointer-events: auto;
+}
+
+.ds__header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-hud);
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-lg) var(--space-xl);
+  background: var(--color-panel);
+  border-bottom: calc(2 * var(--u)) solid var(--color-keycap);
+}
+
+.ds__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.ds__link {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.ds__link:hover {
+  color: var(--color-text);
+}
+
+.ds__main {
+  display: grid;
+  gap: var(--space-xxl);
+  padding: var(--space-xl);
+  max-width: calc(1800 * var(--u));
+}
+
+.ds__section {
+  display: grid;
+  gap: var(--space-md);
+  scroll-margin-top: calc(220 * var(--u));
+}
+
+.ds__section h2 {
+  margin: 0;
+}
+
+.ds__section p {
+  margin: 0;
+}
+
+.ds__stack {
+  display: grid;
+  gap: var(--space-md);
+  justify-items: start;
+}
+
+.ds__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+.ds__row--top {
+  align-items: flex-start;
+}
+
+.ds__grid--swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(200 * var(--u)), 1fr));
+  gap: var(--space-md);
+  width: 100%;
+}
+
+.ds__swatch {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.ds__swatch-chip {
+  height: calc(56 * var(--u));
+  border-radius: var(--radius-sm);
+  border: calc(1 * var(--u)) solid var(--color-text-disabled);
+}
+
+.ds__type-row {
+  display: grid;
+  grid-template-columns: calc(360 * var(--u)) 1fr;
+  align-items: baseline;
+  gap: var(--space-lg);
+}
+
+.ds__type-spec {
+  min-width: calc(300 * var(--u));
+}
+
+.ds__space-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.ds__space-bar {
+  height: var(--space-md);
+  background: var(--color-accent);
+}
+
+.ds__radius,
+.ds__shadow-chip {
+  display: grid;
+  place-items: center;
+  width: calc(110 * var(--u));
+  height: calc(64 * var(--u));
+  background: var(--color-panel);
+  border: calc(1 * var(--u)) solid var(--color-keycap);
+}
+
+.ds__shadow {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xs);
+}
+
+.ds__motion-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.ds__motion-track {
+  position: relative;
+  width: calc(420 * var(--u));
+  height: var(--space-lg);
+  background: var(--color-panel-back);
+  border-radius: var(--radius-sm);
+}
+
+.ds__motion-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--space-lg);
+  height: var(--space-lg);
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.ds__motion-dot.is-moved {
+  transform: translateX(calc(396 * var(--u)));
+}
+
+.ds__states {
+  display: grid;
+  grid-template-columns: repeat(7, auto);
+  gap: var(--space-md) var(--space-lg);
+  align-items: center;
+}
+
+.ds__hud-cell,
+.ds__icon-cell,
+.ds__panel-cell {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-sm);
+}
+
+.ds__hud-button {
+  position: relative;
+}
+
+.ds__panel {
+  min-width: calc(160 * var(--u));
+  min-height: calc(70 * var(--u));
+}
+
+.ds__panel--big {
+  scale: 0.5;
+  margin: calc(-160 * var(--u)) calc(-170 * var(--u));
+}
+
+.ds__lantern {
+  padding: calc(90 * var(--u)) 0 var(--space-md);
+}
+
+.ds__hint-stage,
+.ds__toast-stage {
+  position: relative;
+  width: calc(900 * var(--u));
+  height: calc(110 * var(--u));
+  background: var(--color-panel-back);
+}
+
+.ds__toast-stage {
+  height: calc(240 * var(--u));
+}
+
+.ds__toast-stage .toasts {
+  bottom: var(--space-md);
+}
+
+.ds__cursor-stage {
+  position: relative;
+  width: calc(140 * var(--u));
+  height: calc(70 * var(--u));
+}
+
+.ds__cursor-stage .cursor-hint {
+  left: 0;
+  top: 0;
+}
+
+.ds__hold {
+  position: relative;
+  top: auto;
+  right: auto;
+  scale: 1;
+  padding: var(--space-lg);
+  background: var(--color-hold-wood);
+}
+
+.ds__cell {
+  width: var(--cell);
+  height: var(--cell);
+}
+
+/* Живые экраны поверх витрины */
+.ds-stage {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background: var(--color-sea) center / calc(800 * var(--u)) repeat;
+  pointer-events: auto;
+}
+
+.ds-stage .hud {
+  pointer-events: none;
+}
+
+.ds-stage__bar {
+  position: absolute;
+  top: var(--space-xs);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-debug);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-xs);
+  max-width: calc(1200 * var(--u));
+}
+
+.ds-stage__btn {
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--color-debug-button);
+  border: calc(1 * var(--u)) solid var(--color-debug-button-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-debug-text);
+}
+
+.ds-stage__btn:hover {
+  background: var(--color-debug-button-hover);
+}

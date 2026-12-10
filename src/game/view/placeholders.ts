@@ -168,8 +168,17 @@ const DRAWERS: Record<PlaceholderStyle, Drawer> = {
   },
 };
 
+/**
+ * Во сколько раз текстура заглушки крупнее своего размера в спецификации: при зуме к воде и на экранах высокой
+ * плотности она показывается в 2–3 раза крупнее — без запаса края «пиксельные». Размер в мире от этого не меняется:
+ * сцены масштабируют картинку по worldSize (или заданному размеру), а не по размеру текстуры.
+ */
+const PLACEHOLDER_RES = 3;
+const PLACEHOLDER_MAX = 2048;
+
 export function drawPlaceholder(scene: Phaser.Scene, id: string, spec: PlaceholderSpec & { style: PlaceholderStyle }): void {
-  const g = scene.make.graphics({}, false);
+  const k = Math.min(PLACEHOLDER_RES, PLACEHOLDER_MAX / Math.max(spec.width, spec.height));
+  const g = scene.make.graphics({}, false).setScale(k);
   DRAWERS[spec.style](g, spec.width, spec.height);
-  g.generateTexture(id, spec.width, spec.height).destroy();
+  g.generateTexture(id, Math.round(spec.width * k), Math.round(spec.height * k)).destroy();
 }

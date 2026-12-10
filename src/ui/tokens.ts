@@ -1,95 +1,184 @@
 /**
- * Дизайн-токены — ЕДИНСТВЕННОЕ место, где задаются цвета, шрифты, размеры, отступы и длительности интерфейса.
+ * Дизайн-токены — ЕДИНСТВЕННОЕ место, где задаются цвета, шрифты, типографика, отступы, тени, слои и движение интерфейса.
  * DOM-интерфейс получает их как CSS-переменные (applyTokens), Phaser — напрямую (hex()).
- * Значения сняты с экспорта Figma (assets/figma-screens, SVG в assets/ui/blocks); где помечено «≈» — подобрано по
- * картинке и уточняется в п. 5. Поменять дизайн = поменять токен. Скилл: assets-and-design.
+ * Описание и витрина: docs/design-system.md, адрес игры с `?ds`. Скилл: assets-and-design.
+ *
+ * Откуда значения (аудит п. 3.1, 2026-12-10): замеры по экспорту Figma `assets/figma-screens/`. Без пометки — сняты
+ * точно (экраны 1920×900: «Награда», «Вываживание», «Рисунок», «Результат»). «≈» — по экранам 1024×480 («Общий»,
+ * «индикатор заброса», «Общий-указатель-причала», «Инвентарь») или подобрано, где в макетах элемента нет.
  */
 export const TOKENS = {
   color: {
+    // --- Текст ---
     text: '#FFFFFF',
     textMuted: 'rgba(255, 255, 255, 0.6)',
+    /** Неактивный текст и иконки. */
+    textDisabled: 'rgba(255, 255, 255, 0.35)',
+
+    // --- Поверхности ---
     /** Чёрная панель (front-*). */
     panel: '#000000',
     /** Полупрозрачная подложка (back-*). */
     panelBack: 'rgba(0, 0, 0, 0.3)',
-    /** Плашка хоткея (bind.svg). */
+    /** Плашка хоткея (bind.svg, «B» на «Награде»: #3C3C3C). */
     keycap: '#3C3C3C',
-    /** Деньги и цена (icon-coins.svg, «$2 157»). */
-    money: '#FFC400',
-    /** «Забрать» (button-green.svg). */
+    /** Затемнение под окнами. */
+    scrim: 'rgba(0, 0, 0, 0.45)',
+    /** Затемнение под паузой — плотнее (≈). */
+    scrimStrong: 'rgba(0, 0, 0, 0.7)',
+
+    // --- Семантика ---
+    /** Деньги и цена («$2 157» на «Награде»: #FFC300; иконка монет). */
+    money: '#FFC300',
+    /** Положительное действие, успех («Забрать», button-green.svg). */
     accept: '#00FF11',
     acceptBg: 'rgba(0, 255, 17, 0.15)',
-    /** «Отпустить» (button-gray.svg). */
+    /** Нейтральное действие («Отпустить», button-gray.svg). */
     neutral: '#BDBDBD',
     neutralBg: 'rgba(255, 255, 255, 0.15)',
-    /** Красный из иконки мыши (ПКМ). */
+    /** Опасное действие, ошибка, потеря (красный из иконки мыши). */
     danger: '#FF0000',
+    dangerBg: 'rgba(255, 0, 0, 0.15)',
+    /** Тёплый акцент: активная кнопка HUD, фокус с клавиатуры, свет фонаря (≈ огонь фонаря в «Общий»). */
+    accent: '#E79F48',
+
+    // --- Фонарь ---
     /** Полоса света фонаря (≈ градиент из «Общий»). */
     lanternFrom: '#894525',
     lanternTo: '#E79F48',
     lanternTrack: '#000000',
-    /** Штрих вываживания по результату (Figma «Результат»): зелёный — макс. урон, жёлтый — средний, красный — слабый (≈, нет в макетах). */
+    /** Тёплый свет фонаря на воде (≈). */
+    lanternGlow: '#FFB347',
+
+    // --- Вываживание ---
+    /** Штрих по результату (Figma «Результат»): зелёный — макс. урон, жёлтый — средний, красный — слабый (≈, нет в макетах). */
     strokeGreen: '#00FF11',
     strokeYellow: '#FFFF00',
     strokeRed: '#FF0000',
     /** Штрих во время рисования и контур фигуры «водой» (≈). */
     strokeDrawing: '#FFFFFF',
     contour: '#DDF6FF',
+
+    // --- Мир ---
     /** Цвет моря под текстурой и фон загрузки (≈ из «Результат»). */
     sea: '#0E2630',
     /** Тьма за светом фонаря (≈). */
     darkness: '#01060A',
-    /** Тёплый свет фонаря на воде (≈ огонь фонаря в «Общий»). */
-    lanternGlow: '#FFB347',
     /** Туман дальних вод (≈). */
     fog: '#4E6469',
     /** Пена, брызги, буруны, кольца на воде (≈ гребни волн в water.png). */
     foam: '#CFE8EA',
-    /** Трюм (макет «Награда»): деревянная панель, тёмные клетки с тонкой рамкой (≈ до экспорта дерева). */
+    /** Светящиеся частицы в воде и свечение рыбных мест (макеты, голубые искры). */
+    glow: '#3FE6F0',
+
+    // --- Трюм (макет «Награда») ---
+    /** Деревянная панель (≈ до экспорта дерева). */
     holdWood: '#2A2017',
     holdWoodLight: '#3A2C20',
-    holdCell: '#0B0907',
-    holdCellBorder: '#4A3A2A',
+    /** Клетка: тёмная, с тонкой рамкой (#080808, рамка #463A1F). */
+    holdCell: '#080808',
+    holdCellBorder: '#463A1F',
     /** Подсветка клеток при перетаскивании: встанет / не встанет. */
     placeOk: 'rgba(0, 255, 17, 0.28)',
     placeBad: 'rgba(255, 0, 0, 0.3)',
-    /** Затемнение под окнами. */
-    scrim: 'rgba(0, 0, 0, 0.45)',
-    /** Светящиеся частицы в воде и свечение рыбных мест (макеты, голубые искры). */
-    glow: '#3FE6F0',
+
+    // --- Отладочная панель (только для разработки) ---
+    debugBg: 'rgba(8, 14, 18, 0.94)',
+    debugBorder: 'rgba(255, 255, 255, 0.2)',
+    debugText: '#E8F0F2',
+    debugHead: '#9FD3E0',
+    debugButton: '#22343C',
+    debugButtonHover: '#335260',
+    debugButtonBorder: '#3C5560',
+    debugField: '#11202A',
+    debugError: '#FF8A80',
+    debugErrorBg: '#330000',
   },
   font: {
-    /** Заголовки, деньги, кнопки, подсказки (Figma: Greengoth). */
+    /**
+     * Greengoth Regular — ЕДИНСТВЕННЫЙ шрифт дизайн-системы (решение автора 2026-12-10: Expanded не используется).
+     * Заголовки, кнопки, подсказки, деньги, цены, подписи HUD.
+     */
     display: "'Greengoth', 'Segoe Print', 'Comic Sans MS', cursive",
-    /** Мелкие и длинные тексты (решение автора 2026-12-08: пока тоже Greengoth, решим позже). */
+    /** Мелкие и длинные тексты (решение автора 2026-12-08: пока тоже Greengoth, решим позже — открытый вопрос 15.12). */
     text: "'Greengoth', 'Segoe UI', system-ui, sans-serif",
   },
-  /** Размеры шрифтов, px в масштабе макета 1920×900 (≈ по экспорту). Умножаются на --ui-scale. */
-  fontSize: {
-    caption: 16,
-    body: 20,
-    hud: 24,
-    button: 30,
-    price: 32,
-    title: 44,
+  /**
+   * Типографика по РОЛЯМ: шрифт + кегль (px макета 1920×900, умножается на --ui-scale) + межстрочный + межбуквенный (em).
+   * CSS: класс `.type-<роль>` или переменные --type-<роль>-font / -size / -line / -tracking.
+   * Кегли подобраны по высоте букв в экспорте Figma, интервал — по ширине надписи (аудит 2026-12-10).
+   */
+  type: {
+    /** Название рыбы, заголовок окна («Искрянка»: Regular 48). */
+    title: { font: 'display', size: 48, line: 1.1, tracking: 0 },
+    /** Кнопки окон («Отпустить», «Забрать»: Regular 36). */
+    button: { font: 'display', size: 36, line: 1, tracking: 0 },
+    /** Подсказка внизу («Рисуйте фигуру для вываживания»: Regular 32). */
+    hint: { font: 'display', size: 32, line: 1.1, tracking: 0 },
+    /** Цена в окне улова («$2 157»: Regular 34, интервал +0.027 em). */
+    price: { font: 'display', size: 34, line: 1, tracking: 0.027 },
+    /** Заголовок раздела в панели (≈, нет в макетах: как подсказка). */
+    heading: { font: 'display', size: 32, line: 1.1, tracking: 0 },
+    /** Зона в плашке зоны («Зона локации»: ≈ Regular 32). */
+    zone: { font: 'display', size: 32, line: 1.1, tracking: 0 },
+    /** Деньги в HUD («$2 157»: Regular 27, интервал +0.02 em). */
+    money: { font: 'display', size: 27, line: 1, tracking: 0.02 },
+    /** Кнопки панелей и плашек (≈, нет в макетах). */
+    buttonSmall: { font: 'display', size: 24, line: 1, tracking: 0 },
+    /** Подписи HUD: место, «Заброс» у курсора, «Причал 250м» (≈ Regular 22, по экранам 1024×480). */
+    label: { font: 'display', size: 22, line: 1.15, tracking: 0.02 },
+    /** Хоткей на плашке («G», «B»: ≈ Regular 20). */
+    keycap: { font: 'display', size: 20, line: 1, tracking: 0 },
+    /** Длинные тексты: записки, итоги, сообщения (≈). */
+    body: { font: 'text', size: 22, line: 1.45, tracking: 0 },
+    /** Пояснения мелко (≈). */
+    caption: { font: 'text', size: 18, line: 1.35, tracking: 0 },
   },
   space: {
-    /** Отступ HUD от края экрана. */
+    /** Отступ HUD от края экрана (в Figma панели прижаты к краю). */
     edge: 0,
     xs: 4,
     sm: 8,
     md: 16,
     lg: 24,
     xl: 40,
+    xxl: 64,
   },
   radius: { sm: 4, lg: 16 },
-  /** Длительности и кривые анимаций ИНТЕРФЕЙСА, мс. Игровые анимации — src/game/anim/config.ts. */
+  /** Тени и свечения (box-shadow / drop-shadow), px макета. */
+  shadow: {
+    /** Тёплое свечение активной иконки/кнопки. */
+    glowWarm: { x: 0, y: 0, blur: 6, color: 'accent' },
+    /** Свечение акцента сильнее (пульс, фокус). */
+    glowWarmStrong: { x: 0, y: 0, blur: 12, color: 'accent' },
+    /** Свечение жёлтого (стрелка причала). */
+    glowMoney: { x: 0, y: 0, blur: 6, color: 'money' },
+    /** Рыба в клетке трюма. */
+    drop: { x: 0, y: 4, blur: 4, color: 'panel' },
+    /** Поднятая рыба (перетаскивание). */
+    lift: { x: 0, y: 10, blur: 10, color: 'panel' },
+    /** Читаемость текста прямо на воде. */
+    textOnWater: { x: 0, y: 0, blur: 6, color: 'panel' },
+  },
+  /**
+   * Движение ИНТЕРФЕЙСА. Настроение — «тяжёлое, вязкое» (решение автора 2026-12-10): плавное замедление без отскоков,
+   * акценты — только в бою и поимке. Игровые анимации — src/game/anim/config.ts.
+   */
   motion: {
-    fast: 120,
-    base: 200,
-    slow: 320,
-    ease: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-    easeIn: 'cubic-bezier(0.4, 0, 1, 1)',
+    /** Отклик на наведение/нажатие. */
+    fast: 160,
+    /** Подсказки, плашки, смена режимов HUD. */
+    base: 260,
+    /** Окна и панели: появление/выезд. */
+    slow: 420,
+    /** Крупные переходы: итоги ночи, пауза, заставки. */
+    slower: 700,
+    /** Плавное замедление (появление). */
+    ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    /** Плавный разгон (исчезание). */
+    easeIn: 'cubic-bezier(0.55, 0, 0.75, 0.1)',
+    /** Тягучее туда-обратно (пульсы, покачивание). */
+    easeInOut: 'cubic-bezier(0.65, 0, 0.35, 1)',
   },
   layout: {
     /** Размер макетов Figma. */
@@ -98,11 +187,36 @@ export const TOKENS = {
     /** Нижняя граница масштаба интерфейса: на телефоне HUD не мельче, чем 60% от макета. */
     uiMinScale: 0.6,
     uiMaxScale: 1.5,
+    /** Минимальная зона касания на телефоне, CSS-пиксели устройства (не умножается на масштаб). */
+    touchMin: 44,
+    /** Поле вокруг окна, когда оно не помещается по высоте (телефон), px макета. */
+    windowMargin: 16,
   },
-  z: { game: 0, hud: 10, window: 20, overlay: 40, debug: 100 },
+  z: { game: 0, hud: 10, window: 20, toast: 30, pause: 35, overlay: 40, debug: 100 },
+  /**
+   * «Течение» небрежных подложек (решение автора 2026-12-10: край медленно течёт, едва заметно): панели, кнопки, хоткеи,
+   * плашка зоны. Из гладкой подложки при запуске делается FLOW_FRAMES кадров со сдвинутым краем (src/ui/flow.ts),
+   * кадры по кругу перетекают друг в друга. Число кадров — константа FLOW_FRAMES (под неё ключевые кадры в styles.css).
+   */
+  flow: {
+    /** Полный цикл переливания, мс. */
+    periodMs: 7000,
+    /** Задний слой течёт чуть медленнее переднего — слои двигаются несинхронно. */
+    backPeriodK: 1.35,
+    /** Насколько сдвигается край, px макета. */
+    amplitude: 1.5,
+    /** Длина «волны» неровностей края, px макета. */
+    wavelength: 26,
+    /** Предел стороны кадра, px (память телефона). */
+    maxSide: 1024,
+    /** Кадр не мельче этого × размер ассета в макете (запас на плотность экрана и растяжение). */
+    minScale: 3,
+  },
 } as const;
 
 export type Tokens = typeof TOKENS;
+export type TypeRole = keyof Tokens['type'];
+export type ColorToken = keyof Tokens['color'];
 
 /** '#RRGGBB' → 0xRRGGBB для Phaser. */
 export function hex(color: string): number {
@@ -112,21 +226,44 @@ export function hex(color: string): number {
 }
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const px = (v: number) => `calc(${v}px * var(--ui-scale))`;
 
-/** Записать токены в CSS-переменные: --color-money, --font-display, --fs-title, --space-md, --motion-fast… */
+/**
+ * Записать токены в CSS-переменные: --color-money, --font-display, --type-title-size, --space-md, --shadow-glow-warm,
+ * --motion-fast, --z-window…
+ */
 export function applyTokens(root: HTMLElement = document.documentElement, t: Tokens = TOKENS): void {
   const set = (k: string, v: string | number) => root.style.setProperty(k, String(v));
   for (const [k, v] of Object.entries(t.color)) set(`--color-${kebab(k)}`, v);
   for (const [k, v] of Object.entries(t.font)) set(`--font-${kebab(k)}`, v);
-  for (const [k, v] of Object.entries(t.fontSize)) set(`--fs-${kebab(k)}`, `calc(${v}px * var(--ui-scale))`);
-  for (const [k, v] of Object.entries(t.space)) set(`--space-${kebab(k)}`, `calc(${v}px * var(--ui-scale))`);
-  for (const [k, v] of Object.entries(t.radius)) set(`--radius-${kebab(k)}`, `calc(${v}px * var(--ui-scale))`);
+  for (const [k, v] of Object.entries(t.type)) {
+    set(`--type-${kebab(k)}-font`, `var(--font-${kebab(v.font)})`);
+    set(`--type-${kebab(k)}-size`, px(v.size));
+    set(`--type-${kebab(k)}-line`, v.line);
+    set(`--type-${kebab(k)}-tracking`, `${v.tracking}em`);
+  }
+  for (const [k, v] of Object.entries(t.space)) set(`--space-${kebab(k)}`, px(v));
+  for (const [k, v] of Object.entries(t.radius)) set(`--radius-${kebab(k)}`, px(v));
+  for (const [k, v] of Object.entries(t.shadow))
+    set(`--shadow-${kebab(k)}`, `${px(v.x)} ${px(v.y)} ${px(v.blur)} var(--color-${kebab(v.color)})`);
   for (const [k, v] of Object.entries(t.motion)) set(`--motion-${kebab(k)}`, typeof v === 'number' ? `${v}ms` : v);
   for (const [k, v] of Object.entries(t.z)) set(`--z-${kebab(k)}`, v);
+  set('--touch-min', `${t.layout.touchMin}px`);
+  set('--flow-period', `${t.flow.periodMs}ms`);
+  set('--flow-period-back', `${Math.round(t.flow.periodMs * t.flow.backPeriodK)}ms`);
+  set('--window-margin', px(t.layout.windowMargin));
 }
 
 /** Масштаб интерфейса относительно макета 1920×900 с ограничениями (для телефона — не мельче uiMinScale). */
 export function uiScale(width: number, height: number, t: Tokens = TOKENS): number {
   const s = Math.min(width / t.layout.designWidth, height / t.layout.designHeight);
   return Math.min(t.layout.uiMaxScale, Math.max(t.layout.uiMinScale, s));
+}
+
+/**
+ * Какая доля высоты макета реально помещается на экране: 1 на ПК; < 1, когда масштаб упёрся в uiMinScale
+ * (телефон горизонтально). Окна и трюм ужимаются на эту долю (CSS --fit-y), чтобы влезть целиком.
+ */
+export function fitY(width: number, height: number, t: Tokens = TOKENS): number {
+  return Math.min(1, height / (t.layout.designHeight * uiScale(width, height, t)));
 }

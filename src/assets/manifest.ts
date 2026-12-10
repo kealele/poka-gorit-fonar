@@ -46,7 +46,7 @@ export type AssetEntry =
       anims: Readonly<Record<string, SpriteAnimSpec>>;
       placeholder?: PlaceholderSpec;
     }
-  /** SVG для DOM-интерфейса (панели и иконки из Figma). */
+  /** Картинка DOM-интерфейса (панели и иконки из Figma): SVG, а где рисунок сложный — PNG/WebP с прозрачностью. */
   | {
       kind: 'svg';
       file: string | null;
@@ -60,7 +60,7 @@ const ui = (file: string | null): AssetEntry => ({ kind: 'svg', file });
 export const MANIFEST = {
   // ---------- Шрифты ----------
   'font.display': { kind: 'font', file: 'fonts/Greengoth_Regular.ttf', family: 'Greengoth' },
-  'font.display-expanded': { kind: 'font', file: 'fonts/Greengoth_Expanded.ttf', family: 'Greengoth Expanded' },
+  // Greengoth Expanded (assets/fonts) в дизайн-системе не используется (решение автора 2026-12-10) — не загружается.
 
   // ---------- Мир ----------
   // Море — бесшовный тайл 1024 из оригинала assets/source/water.png (решение автора 2026-12-09: тайл + шейдер):
@@ -86,7 +86,12 @@ export const MANIFEST = {
   'world.wreck': { kind: 'image', file: null, placeholder: { width: 256, height: 256, label: 'Обломки', style: 'wreck' } },
   'world.float': { kind: 'image', file: null, worldSize: 34, placeholder: { width: 34, height: 34, label: 'Поплавок', style: 'float' } },
   'world.finding': { kind: 'image', file: null, worldSize: 64, placeholder: { width: 64, height: 64, label: 'Находка', style: 'finding' } },
-  'world.tentacle': { kind: 'image', file: null, placeholder: { width: 120, height: 520, label: 'Щупальце', style: 'tentacle' } },
+  'world.tentacle': {
+    kind: 'image',
+    file: null,
+    worldSize: 520,
+    placeholder: { width: 120, height: 520, label: 'Щупальце', style: 'tentacle' },
+  },
 
   // ---------- Интерфейс (SVG из Figma, assets/ui/blocks) ----------
   // Панели: back-* — полупрозрачная подложка, front-* — чёрная панель (рваный край).
@@ -100,11 +105,16 @@ export const MANIFEST = {
   'ui.panel.big.front': ui('ui/blocks/loot/front-panel-big.svg'),
   'ui.panel.hint.back': ui('ui/blocks/cursor/back-подсказка.svg'),
   'ui.panel.hint.front': ui('ui/blocks/cursor/front-подсказка.svg'),
-  'ui.panel.cursor.back': ui('ui/blocks/cursor/cursor-back.svg'),
-  'ui.panel.cursor.front': ui('ui/blocks/cursor/cursor-front.svg'),
-  // Папки zone и «подсказка» в экспорте пусты — панель зоны и нижняя подсказка пока рисуются процедурно (tokens).
-  'ui.panel.zone.back': ui(null),
+
+  // Плашка зоны (экспорт автора 2026-12-10): ОДИН слой — полупрозрачная чёрная подложка 230×116 со сглаженным
+  // «рваным» краем, левый край ровный (прижимается к краю экрана). Переднего слоя у неё нет.
+  'ui.panel.zone.back': ui('ui/blocks/zone/zone-back.png'),
   'ui.panel.zone.front': ui(null),
+  // Нижняя подсказка: экспорт автора в assets/ui/blocks/подсказка. Пока файлов нет — форма подсказки у курсора
+  // (src/ui/components/panel.ts, PANEL_FALLBACK).
+  'ui.panel.tip.back': ui(null),
+  'ui.panel.tip.front': ui(null),
+  // Кнопки окон (форма с «рваным» краем; цвет кнопки задают токены — src/ui/assetVars.ts делает из формы маску).
   'ui.button.gray': ui('ui/blocks/loot/button-gray.svg'),
   'ui.button.green': ui('ui/blocks/loot/button-green.svg'),
   'ui.keycap': ui('ui/blocks/bottom-left (причал квесты)/bind.svg'),
@@ -114,9 +124,23 @@ export const MANIFEST = {
   'ui.icon.cross': ui('ui/blocks/inventory/icon-cross.svg'),
   'ui.icon.coins': ui('ui/blocks/money/icon-coins.svg'),
   'ui.icon.mouse-rmb': ui('ui/blocks/cursor/icon-mouse-rmb.svg'),
-  // Иконка ЛКМ (подсказка вываживания) не экспортирована — пока зеркальная копия иконки ПКМ. Фонарь — не экспортирован.
+  // Курсор мыши (Figma «индикатор заброса»): полупрозрачный ореол (back) + белая стрелка (front). Собирается в один
+  // курсор в src/ui/cursor.ts; сместить стрелку или «кончик» — CURSOR там же.
+  'ui.cursor.back': ui('ui/blocks/cursor/cursor-back.svg'),
+  'ui.cursor.front': ui('ui/blocks/cursor/cursor-front.svg'),
+  // Иконка ЛКМ (подсказка вываживания) — экспорт автора; пока зеркальная копия иконки ПКМ.
   'ui.icon.mouse-lmb': { kind: 'svg', file: null, fallback: { id: 'ui.icon.mouse-rmb', mirror: true } },
+  // Экспорт автора (п. 3.1). Пока файлов нет — процедурные заглушки по токенам (styles.css).
+  /** Фонарь над полосой света (PNG с прозрачностью, ≈ 176×196). */
   'ui.icon.lantern': ui(null),
+  /** Рамка полосы света со стрелками-концами (без заливки), 722×40. */
+  'ui.lantern.frame': ui(null),
+  /** Деревянная панель трюма без клеток (460×656). */
+  'ui.hold.wood': ui(null),
+  /** Клетка трюма (64×64). */
+  'ui.hold.cell': ui(null),
+  /** Стрелка указателя на причал (≈ 29×32, смотрит вправо). */
+  'ui.dock.arrow': ui(null),
 
   // ---------- Рыбы (assets/fish, 658×380) ----------
   'fish.herring': { kind: 'image', file: 'fish/Property 1=01 — Сельдь 1.webp' },

@@ -9,13 +9,17 @@ import { AnimTuning } from '@game/anim/config';
 import type { AnimationDirector } from '@game/anim/director';
 import { createGame } from '@game/createGame';
 import { Controls } from '@game/input/controls';
+import { applyAssetVars } from '@ui/assetVars';
+import { applyCursor } from '@ui/cursor';
 import { DebugPanel } from '@ui/debug/debugPanel';
 import { h } from '@ui/dom';
+import { flowAssetIds, prepareFlows } from '@ui/flow';
 import { loadFonts } from '@ui/fonts';
 import { Hud } from '@ui/screens/hud';
 import { portraitBlocked, rotateOverlay } from '@ui/screens/rotateOverlay';
-import { applyTokens, uiScale } from '@ui/tokens';
+import { applyTokens, fitY, uiScale } from '@ui/tokens';
 import * as Phaser from 'phaser';
+import { prepareUiRasters } from '../assets/registry';
 
 /**
  * Точка сборки (composition root): создаёт зависимости, модель, ввод, интерфейс и игру и связывает их.
@@ -35,13 +39,29 @@ function safeStorage(): KeyValueStorage {
 }
 
 function applyUiScale(): void {
-  document.documentElement.style.setProperty('--ui-scale', String(uiScale(window.innerWidth, window.innerHeight)));
+  const root = document.documentElement.style;
+  root.setProperty('--ui-scale', String(uiScale(window.innerWidth, window.innerHeight)));
+  root.setProperty('--fit-y', String(fitY(window.innerWidth, window.innerHeight)));
 }
 
 async function main(): Promise<void> {
   applyTokens();
+  // «Рваные» SVG из Figma → картинки со сглаживанием (до создания интерфейса), курсор из ассетов.
+  await prepareUiRasters();
+  applyAssetVars();
+  void applyCursor();
   applyUiScale();
   window.addEventListener('resize', applyUiScale);
+
+  // Витрина дизайн-системы: адрес с ?ds (docs/design-system.md). Игра не запускается.
+  if (new URLSearchParams(location.search).has('ds')) {
+    await loadFonts();
+    const { mountShowcase } = await import('@ui/showcase/showcase');
+    mountShowcase(document.body);
+    void prepareFlows(flowAssetIds());
+    document.querySelector('.loading')?.remove();
+    return;
+  }
 
   const uiRoot = document.getElementById('ui');
   const gameRoot = document.getElementById('game');
@@ -120,6 +140,8 @@ async function main(): Promise<void> {
   syncPause();
 
   game.events.once('scene-ready', () => {
+    // Течение подложек: кадры готовятся после старта (по одной подложке за раз), игра не ждёт.
+    void prepareFlows(flowAssetIds());
     director()?.setTimeScale(timeScale);
     model.startNight();
     loading?.classList.add('is-done');
@@ -131,11 +153,5 @@ async function main(): Promise<void> {
 
 main().catch((err) => {
   console.error(err);
-  document.body.append(
-    h(
-      'pre',
-      { style: 'position:fixed;inset:0;margin:0;padding:16px;color:#fff;background:#300;white-space:pre-wrap' },
-      String(err?.stack ?? err),
-    ),
-  );
+  document.body.append(h('pre.fatal-error', {}, String(err?.stack ?? err)));
 });

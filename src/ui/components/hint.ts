@@ -11,7 +11,7 @@ export class Hint {
   constructor() {
     this.iconSlot = h('span.hint__icon');
     this.text = h('span.hint__text');
-    this.el = h('div.hint', {}, panel('hint', 'hint__panel', this.iconSlot, this.text));
+    this.el = h('div.hint', {}, panel('tip', 'hint__panel', this.iconSlot, this.text));
     this.hide();
   }
 

@@ -1,18 +1,25 @@
 /*
- * Стили интерфейса. Все цвета, шрифты, размеры и длительности — CSS-переменные из src/ui/tokens.ts
- * (applyTokens). Размеры — в пикселях макета 1920×900, умноженных на --u (масштаб интерфейса, см. uiScale).
- * Здесь НЕ писать цвета/шрифты литералами — только var(--color-…), var(--font-…), var(--fs-…).
+ * Стили интерфейса = дизайн-система (docs/design-system.md, витрина — адрес с ?ds).
+ * Все цвета, шрифты, кегли, тени, слои и длительности — CSS-переменные из src/ui/tokens.ts (applyTokens).
+ * Размеры — в пикселях макета 1920×900, умноженных на --u (масштаб интерфейса, см. uiScale).
+ * Здесь НЕ писать цвета и шрифты литералами — только var(--color-…), var(--type-…), var(--font-…) (проверяет тест).
+ *
+ * Разделы: основа · типографика · панели · иконки и хоткеи · кнопки · окна · плашки-сообщения · HUD · подсказки ·
+ * указатель на причал · поручения · окно улова · итоги и находка · трюм · пауза · «поверните телефон» · отладка.
  */
 
 :root {
   --ui-scale: 1;
   --u: calc(1px * var(--ui-scale));
+  /* Доля высоты макета, которая реально помещается (телефон: < 1) — окна и трюм ужимаются (main.ts, fitY). */
+  --fit-y: 1;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 }
 
+/* ================= Основа ================= */
 *,
 *::before,
 *::after {
@@ -32,6 +39,8 @@ body {
   user-select: none;
   touch-action: none;
   overscroll-behavior: none;
+  /* Курсор из ассетов Figma (src/ui/cursor.ts); пока не собран — системный. */
+  cursor: var(--cursor, default);
 }
 
 #game {
@@ -64,20 +73,31 @@ button {
   background: none;
   border: 0;
   padding: 0;
-  cursor: pointer;
+  cursor: var(--cursor, pointer);
 }
 
-/* ---------- Загрузка ---------- */
+/* Фокус с клавиатуры — тёплая обводка (мышью и пальцем — без обводки). */
+:focus {
+  outline: none;
+}
+
+:focus-visible,
+.is-focus {
+  outline: calc(2 * var(--u)) solid var(--color-accent);
+  outline-offset: calc(3 * var(--u));
+}
+
 .loading {
   position: fixed;
   inset: 0;
   display: grid;
   place-items: center;
   background: var(--color-sea);
-  font-family: var(--font-display);
-  font-size: var(--fs-hud);
+  font-family: var(--type-hint-font);
+  font-size: var(--type-hint-size);
+  letter-spacing: var(--type-hint-tracking);
   z-index: var(--z-overlay);
-  transition: opacity var(--motion-slow) var(--motion-ease);
+  transition: opacity var(--motion-slower) var(--motion-ease);
 }
 
 .loading.is-done {
@@ -85,7 +105,94 @@ button {
   pointer-events: none;
 }
 
-/* ---------- Панели (два слоя SVG из Figma + содержимое) ---------- */
+/* ================= Типографика (роли из TOKENS.type) ================= */
+.type-title {
+  font-family: var(--type-title-font);
+  font-size: var(--type-title-size);
+  letter-spacing: var(--type-title-tracking);
+  line-height: var(--type-title-line);
+}
+.type-button {
+  font-family: var(--type-button-font);
+  font-size: var(--type-button-size);
+  letter-spacing: var(--type-button-tracking);
+  line-height: var(--type-button-line);
+}
+.type-hint {
+  font-family: var(--type-hint-font);
+  font-size: var(--type-hint-size);
+  letter-spacing: var(--type-hint-tracking);
+  line-height: var(--type-hint-line);
+}
+.type-price {
+  font-family: var(--type-price-font);
+  font-size: var(--type-price-size);
+  letter-spacing: var(--type-price-tracking);
+  line-height: var(--type-price-line);
+  color: var(--color-money);
+}
+.type-heading {
+  font-family: var(--type-heading-font);
+  font-size: var(--type-heading-size);
+  letter-spacing: var(--type-heading-tracking);
+  line-height: var(--type-heading-line);
+}
+.type-zone {
+  font-family: var(--type-zone-font);
+  font-size: var(--type-zone-size);
+  letter-spacing: var(--type-zone-tracking);
+  line-height: var(--type-zone-line);
+}
+.type-money {
+  font-family: var(--type-money-font);
+  font-size: var(--type-money-size);
+  letter-spacing: var(--type-money-tracking);
+  line-height: var(--type-money-line);
+}
+.type-button-small {
+  font-family: var(--type-button-small-font);
+  font-size: var(--type-button-small-size);
+  letter-spacing: var(--type-button-small-tracking);
+  line-height: var(--type-button-small-line);
+}
+.type-label {
+  font-family: var(--type-label-font);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
+  line-height: var(--type-label-line);
+}
+.type-keycap {
+  font-family: var(--type-keycap-font);
+  font-size: var(--type-keycap-size);
+  letter-spacing: var(--type-keycap-tracking);
+  line-height: var(--type-keycap-line);
+}
+.type-body {
+  font-family: var(--type-body-font);
+  font-size: var(--type-body-size);
+  letter-spacing: var(--type-body-tracking);
+  line-height: var(--type-body-line);
+}
+.type-caption {
+  font-family: var(--type-caption-font);
+  font-size: var(--type-caption-size);
+  letter-spacing: var(--type-caption-tracking);
+  line-height: var(--type-caption-line);
+}
+.text-muted {
+  color: var(--color-text-muted);
+}
+.text-money {
+  color: var(--color-money);
+}
+.text-accept {
+  color: var(--color-accept);
+}
+.text-danger {
+  color: var(--color-danger);
+}
+
+/* ================= Панели (два слоя SVG из Figma + содержимое) ================= */
 .panel {
   position: relative;
   display: inline-grid;
@@ -101,9 +208,10 @@ button {
   pointer-events: none;
 }
 
+/* Подложка в Figma крупнее чёрной панели на 3 px по бокам и 6 px сверху/снизу. */
 .panel__back {
-  inset: calc(-6 * var(--u));
-  width: calc(100% + 12 * var(--u));
+  inset: calc(-6 * var(--u)) calc(-3 * var(--u));
+  width: calc(100% + 6 * var(--u));
   height: calc(100% + 12 * var(--u));
 }
 
@@ -124,9 +232,9 @@ button {
   gap: var(--space-sm);
 }
 
-/* Размеры скинов = размер SVG из Figma (px макета). */
+/* Размеры скинов = размер front-SVG из Figma (px макета). */
 .panel--money {
-  width: calc(176 * var(--u));
+  min-width: calc(176 * var(--u));
   height: calc(82 * var(--u));
 }
 .panel--small {
@@ -145,15 +253,85 @@ button {
   min-height: calc(58 * var(--u));
   padding: 0 var(--space-lg);
 }
+.panel--tip {
+  min-height: calc(58 * var(--u));
+  padding: 0 var(--space-lg);
+}
+/* Плашка зоны: подложка-PNG 230×116 (один слой), растягивается вправо под длинное название. */
 .panel--zone {
-  padding: var(--space-md) var(--space-lg) var(--space-md) calc(var(--space-lg) + var(--safe-left));
+  min-width: calc(230 * var(--u));
+  min-height: calc(116 * var(--u));
+  justify-items: start;
+  padding: 0 calc(44 * var(--u)) 0 calc(37 * var(--u) + var(--safe-left));
+}
+.panel--zone .panel__back {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Блок с текстом (поручения, «В руке»): чёрная «рваная» форма, как у подсказки. */
+.panel--box {
+  padding: var(--space-md) var(--space-lg);
 }
 
-/* ---------- Иконки и хоткеи ---------- */
+/* ================= Течение подложек (src/ui/flow.ts) =================
+ * Слой подложки = 3 кадра со сдвинутым «рваным» краем, сложенные (plus-lighter): видны два соседних кадра,
+ * их прозрачности в сумме = 1 — середина сплошная, край медленно перетекает. Цикл — TOKENS.flow, у каждого элемента
+ * своя фаза (--flow-phase), задний слой течёт медленнее. Ключевые кадры рассчитаны на FLOW_FRAMES = 3.
+ */
+.flow {
+  position: absolute;
+  display: block;
+  isolation: isolate;
+  pointer-events: none;
+}
+
+.flow__f {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: plus-lighter;
+  opacity: 0;
+  animation: flow-frame var(--flow-period) linear infinite;
+  animation-delay: calc(var(--flow-phase, 0ms) - var(--i) * var(--flow-period) / 3);
+}
+
+.flow--back .flow__f {
+  animation-duration: var(--flow-period-back);
+  animation-delay: calc(var(--flow-phase, 0ms) - var(--i) * var(--flow-period-back) / 3);
+}
+
+/* Кадры ещё готовятся — неподвижная подложка. */
+.flow.is-static .flow__f {
+  animation: none;
+  opacity: 0;
+}
+
+.flow.is-static .flow__f:first-child {
+  opacity: 1;
+}
+
+@keyframes flow-frame {
+  0% {
+    opacity: 0;
+  }
+  33.333% {
+    opacity: 1;
+  }
+  66.667%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ================= Иконки и хоткеи ================= */
 .icon {
   display: block;
   width: calc(40 * var(--u));
   height: calc(40 * var(--u));
+  flex: none;
 }
 
 .icon--mirror {
@@ -165,16 +343,47 @@ button {
   border-radius: var(--radius-sm);
 }
 
+.icon--sm {
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+}
+
+/* Плашка хоткея (bind.svg 40×40: квадрат 36 с полями 2). */
 .keycap {
+  position: relative;
+  isolation: isolate;
   display: inline-grid;
   place-items: center;
-  width: calc(40 * var(--u));
+  flex: none;
+  min-width: calc(40 * var(--u));
   height: calc(40 * var(--u));
+  padding: 0 calc(8 * var(--u));
   background: var(--color-keycap) center / 100% 100% no-repeat;
   border-radius: var(--radius-sm);
-  font-family: var(--font-display);
-  font-size: var(--fs-caption);
+  font-family: var(--type-keycap-font);
+  font-size: var(--type-keycap-size);
+  letter-spacing: var(--type-keycap-tracking);
+  line-height: 1;
   color: var(--color-text);
+}
+
+/* Форма хоткея из Figma (медленно течёт). */
+.keycap__bg {
+  inset: 0;
+  z-index: -1;
+}
+
+/* Есть SVG из Figma — серый цвет даёт сама форма, заливка под ней не нужна (иначе пропадает «рваный» край). */
+.keycap--asset {
+  background-color: transparent;
+}
+
+.keycap--sm {
+  min-width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+  padding: 0 calc(6 * var(--u));
+  font-size: var(--type-caption-size);
+  letter-spacing: var(--type-caption-tracking);
 }
 
 /* На тач-устройствах подсказок клавиш нет. */
@@ -184,7 +393,300 @@ button {
   }
 }
 
-/* ---------- HUD ---------- */
+/* ================= Кнопки (компонент button()) =================
+ * Варианты: --green (принять), --gray (нейтральная), --danger (опасная). Размеры: --lg (окна, 254×76 как в Figma),
+ * --sm (панели). Состояния: :hover / .is-hover, :active / .is-pressed, :focus-visible / .is-focus, :disabled,
+ * .is-selected (включена / выбрана), .is-confirm (опасная ждёт подтверждения).
+ * Фон — форма кнопки из Figma (--shape-button, маска с «рваным» краем) цвета варианта.
+ */
+.btn {
+  --btn-text: var(--color-neutral);
+  --btn-bg: var(--color-neutral-bg);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  color: var(--btn-text);
+  pointer-events: auto;
+  isolation: isolate;
+  transition:
+    transform var(--motion-fast) var(--motion-ease),
+    filter var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) linear;
+}
+
+.btn__bg {
+  inset: 0;
+  z-index: -1;
+}
+
+/* Кадры фона кнопки: цвет варианта, форма — маска из Figma (src/ui/flow.ts). */
+.btn__bg .flow__f {
+  background: var(--btn-bg);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  transition: background var(--motion-fast) linear;
+}
+
+.btn--green {
+  --btn-text: var(--color-accept);
+  --btn-bg: var(--color-accept-bg);
+}
+
+.btn--danger {
+  --btn-text: var(--color-danger);
+  --btn-bg: var(--color-danger-bg);
+}
+
+.btn--lg {
+  min-width: calc(254 * var(--u));
+  height: calc(76 * var(--u));
+  padding: 0 var(--space-lg);
+  font-family: var(--type-button-font);
+  font-size: var(--type-button-size);
+  letter-spacing: var(--type-button-tracking);
+  line-height: var(--type-button-line);
+}
+
+.btn--sm {
+  min-height: calc(48 * var(--u));
+  padding: 0 var(--space-md);
+  font-family: var(--type-button-small-font);
+  font-size: var(--type-button-small-size);
+  letter-spacing: var(--type-button-small-tracking);
+  line-height: var(--type-button-small-line);
+}
+
+.btn:hover:not(:disabled),
+.btn.is-hover {
+  filter: brightness(1.3);
+}
+
+.btn:active:not(:disabled),
+.btn.is-pressed {
+  transform: translateY(calc(2 * var(--u))) scale(0.98);
+  filter: brightness(0.9);
+}
+
+.btn:disabled,
+.btn.is-disabled {
+  opacity: 0.4;
+  cursor: var(--cursor, default);
+}
+
+.btn.is-selected {
+  --btn-text: var(--color-text);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--color-accent);
+}
+
+.btn.is-confirm {
+  --btn-bg: var(--color-place-bad);
+  animation: btn-confirm var(--motion-slower) var(--motion-ease-in-out) infinite;
+}
+
+@keyframes btn-confirm {
+  50% {
+    filter: brightness(1.35);
+  }
+}
+
+/* Хоткей у кнопки окна — в правом верхнем углу (подсказка для ПК). */
+.btn--lg .keycap {
+  position: absolute;
+  right: calc(-12 * var(--u));
+  top: calc(-12 * var(--u));
+}
+
+.btn--sm .keycap {
+  min-width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+  padding: 0 calc(6 * var(--u));
+  font-size: var(--type-caption-size);
+  letter-spacing: var(--type-caption-tracking);
+}
+
+/* На телефоне кнопка не меньше зоны касания — с поправкой на ужатие окон и трюма (--fit-y). */
+@media (pointer: coarse) {
+  .btn {
+    min-height: calc(max(var(--touch-min), 48 * var(--u)) / var(--fit-y));
+  }
+}
+
+/* Кнопка HUD: панель-скин + иконка + хоткей. Активная — тёплое свечение иконки (как «Причал» в Figma). */
+.hud-button {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+
+.hud-button__icon {
+  transition: filter var(--motion-base) var(--motion-ease);
+}
+
+.hud-button .keycap {
+  position: relative;
+  margin-left: calc(-29 * var(--u));
+}
+
+/* «Причал» и «Квесты» (Figma): иконка левее центра панели, между ней и хоткеем зазор. */
+.hud__dock .hud-button__icon,
+.hud__quests .hud-button__icon {
+  translate: calc(-12 * var(--u)) 0;
+}
+
+/* Круглая плашка хоткея (сумка в Figma: серый круг ≈ 38 px у нижнего правого края панели). */
+.keycap--round {
+  min-width: calc(38 * var(--u));
+  height: calc(38 * var(--u));
+  padding: 0;
+  border-radius: 50%;
+}
+
+.hud-button.is-active .hud-button__icon,
+.hud-button:hover .hud-button__icon,
+.hud-button.is-hover .hud-button__icon {
+  filter: drop-shadow(var(--shadow-glow-warm));
+}
+
+.hud-button:active,
+.hud-button.is-pressed {
+  transform: scale(0.96);
+}
+
+/* ================= Окна (компонент ModalWindow) =================
+ * Затемнение + большая панель по центру. Появление: плавное «всплытие» (slow, ease); исчезание — быстрее, с разгоном.
+ * На низких экранах окно ужимается (--fit-y), чтобы влезть целиком.
+ */
+.window {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-base) var(--motion-ease-in),
+    visibility 0s linear var(--motion-base);
+  z-index: var(--z-window);
+}
+
+.window--scrim {
+  background: var(--color-scrim);
+}
+
+.window.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity var(--motion-slow) var(--motion-ease),
+    visibility 0s;
+}
+
+/* Без затемнения окно ловит клики только панелью: трюм рядом остаётся доступен (макет «Награда»). */
+.window.is-open:not(.window--scrim) {
+  pointer-events: none;
+}
+
+.window.is-open .window__panel {
+  pointer-events: auto;
+}
+
+.window__panel {
+  scale: var(--fit-y);
+  transform: translateY(calc(24 * var(--u))) scale(0.96);
+  transition: transform var(--motion-base) var(--motion-ease-in);
+}
+
+.window.is-open .window__panel {
+  transform: none;
+  transition: transform var(--motion-slow) var(--motion-ease);
+}
+
+.window__panel > .panel__content {
+  width: 100%;
+  height: 100%;
+}
+
+.window__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-xxl) var(--space-xl) calc(70 * var(--u));
+  text-align: center;
+}
+
+.window__spacer {
+  flex: 1;
+}
+
+.window__actions {
+  display: flex;
+  gap: calc(7 * var(--u));
+}
+
+/* ================= Плашки-сообщения (компонент Toasts) =================
+ * Короткие сообщения над подсказкой внизу: «Рыба сорвалась», «Не клюёт…», «Лодка туда не пройдёт», «Нет места…».
+ * Тон: обычный (белый), --danger (потеря, красный), --warn (внимание, жёлтый).
+ */
+.toasts {
+  position: absolute;
+  left: 50%;
+  bottom: calc(120 * var(--u) + var(--safe-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--space-md);
+  z-index: var(--z-toast);
+  pointer-events: none;
+}
+
+.toast {
+  opacity: 0;
+  transform: translateY(calc(16 * var(--u)));
+  transition:
+    opacity var(--motion-base) var(--motion-ease-in),
+    transform var(--motion-base) var(--motion-ease-in);
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--motion-slow) var(--motion-ease),
+    transform var(--motion-slow) var(--motion-ease);
+}
+
+.toast .panel__content {
+  font-family: var(--type-button-small-font);
+  font-size: var(--type-button-small-size);
+  letter-spacing: var(--type-button-small-tracking);
+  line-height: var(--type-button-small-line);
+  white-space: nowrap;
+}
+
+.toast .panel--tip {
+  min-height: calc(52 * var(--u));
+}
+
+.toast--danger .panel__content {
+  color: var(--color-danger);
+}
+
+.toast--warn .panel__content {
+  color: var(--color-money);
+}
+
+/* ================= HUD (макет «Общий») ================= */
 .hud {
   position: absolute;
   inset: 0;
@@ -196,32 +698,49 @@ button {
   pointer-events: auto;
 }
 
+/* Плашка зоны: «Зона локации» / «Название локации». */
 .hud__zone {
   position: absolute;
-  top: calc(37 * var(--u) + var(--safe-top));
+  top: calc(31 * var(--u) + var(--safe-top));
   left: 0;
-  align-items: start;
 }
 
 .hud__zone .panel__content {
   flex-direction: column;
   align-items: flex-start;
-  gap: calc(2 * var(--u));
+  gap: calc(6 * var(--u));
 }
 
 .zone__title {
-  font-size: var(--fs-hud);
+  font-family: var(--type-zone-font);
+  font-size: var(--type-zone-size);
+  letter-spacing: var(--type-zone-tracking);
+  line-height: var(--type-zone-line);
 }
 
 .zone__name {
-  font-family: var(--font-text);
-  font-size: var(--fs-caption);
+  font-family: var(--type-label-font);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
+  line-height: var(--type-label-line);
   color: var(--color-text-muted);
 }
 
+.hud__zone.is-pulse {
+  animation: zone-pulse var(--motion-slower) var(--motion-ease-in-out);
+}
+
+@keyframes zone-pulse {
+  35% {
+    transform: translateX(calc(10 * var(--u)));
+    filter: drop-shadow(var(--shadow-glow-warm-strong));
+  }
+}
+
+/* Полоса света фонаря (≈ «Общий»: рамка со стрелками 722 px, по центру — фонарь). */
 .hud__lantern {
   position: absolute;
-  top: calc(40 * var(--u) + var(--safe-top));
+  top: calc(105 * var(--u) + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
 }
@@ -229,21 +748,30 @@ button {
 .lantern {
   position: relative;
   width: calc(722 * var(--u));
-  height: calc(30 * var(--u));
+  height: calc(40 * var(--u));
+}
+
+/* Рамка: SVG из Figma (--asset-lantern-frame) или процедурная «стрела» по токенам. */
+.lantern__frame {
+  position: absolute;
+  inset: 0;
+  background: var(--color-lantern-track);
+  clip-path: polygon(0 50%, 5% 0, 95% 0, 100% 50%, 95% 100%, 5% 100%);
+}
+
+.lantern.has-frame .lantern__frame {
+  background: var(--asset-lantern-frame) center / 100% 100% no-repeat;
+  clip-path: none;
 }
 
 .lantern__track {
   position: absolute;
-  inset: 0;
-  background: var(--color-lantern-track);
-  border-radius: calc(15 * var(--u));
-  padding: calc(6 * var(--u));
+  inset: calc(10 * var(--u)) calc(48 * var(--u));
   overflow: hidden;
 }
 
 .lantern__fill {
   height: 100%;
-  border-radius: calc(9 * var(--u));
   background: linear-gradient(90deg, var(--color-lantern-from), var(--color-lantern-to));
   transform-origin: left center;
   transition: transform var(--motion-base) linear;
@@ -253,17 +781,29 @@ button {
   position: absolute;
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -50%);
+  translate: -50% -55%;
+  width: calc(176 * var(--u));
+  height: calc(196 * var(--u));
+  pointer-events: none;
+}
+
+.lantern__icon.icon--missing {
   width: calc(64 * var(--u));
   height: calc(64 * var(--u));
+  translate: -50% -50%;
 }
 
 .lantern.is-out .lantern__fill {
   opacity: 0;
 }
 
+/* Мало света — полоса и фонарь тревожно, но медленно «дышат». */
 .lantern.is-low .lantern__fill {
-  animation: lantern-low 0.9s ease-in-out infinite;
+  animation: lantern-low 1.4s var(--motion-ease-in-out) infinite;
+}
+
+.lantern.is-low .lantern__icon {
+  animation: lantern-icon-low 1.4s var(--motion-ease-in-out) infinite;
 }
 
 @keyframes lantern-low {
@@ -273,6 +813,13 @@ button {
   }
 }
 
+@keyframes lantern-icon-low {
+  50% {
+    filter: brightness(0.6);
+  }
+}
+
+/* Деньги: монеты + «$2 157» слева, панель растёт влево. */
 .hud__money {
   position: absolute;
   top: calc(47 * var(--u) + var(--safe-top));
@@ -280,8 +827,16 @@ button {
 }
 
 .money .panel__content {
-  font-size: var(--fs-hud);
-  padding-right: var(--safe-right);
+  gap: calc(15 * var(--u));
+  padding: 0 calc(40 * var(--u) + var(--safe-right)) 0 calc(22 * var(--u));
+  font-family: var(--type-money-font);
+  font-size: var(--type-money-size);
+  letter-spacing: var(--type-money-tracking);
+  line-height: var(--type-money-line);
+}
+
+.money.panel {
+  justify-items: start;
 }
 
 .money__icon {
@@ -289,52 +844,40 @@ button {
   height: calc(28 * var(--u));
 }
 
-.money.is-bump {
-  animation: money-bump var(--motion-slow) var(--motion-ease);
+.money.is-bump .money__value {
+  animation: money-bump var(--motion-slower) var(--motion-ease);
+}
+
+.money.is-spend .money__value {
+  animation: money-spend var(--motion-slower) var(--motion-ease);
 }
 
 @keyframes money-bump {
-  40% {
-    transform: scale(1.08);
+  25% {
+    color: var(--color-money);
+    text-shadow: var(--shadow-glow-money);
   }
 }
 
-.hud-button {
-  position: absolute;
-  display: flex;
-  align-items: center;
-}
-
-.hud-button__panel {
-  transition: filter var(--motion-fast) var(--motion-ease);
-}
-
-.hud-button .keycap {
-  margin-left: calc(-14 * var(--u));
-}
-
-.hud-button.is-active .hud-button__icon,
-.hud-button:hover .hud-button__icon {
-  filter: drop-shadow(0 0 calc(6 * var(--u)) var(--color-lantern-to));
-}
-
-.hud-button:active {
-  transform: scale(0.96);
+@keyframes money-spend {
+  25% {
+    color: var(--color-danger);
+  }
 }
 
 .hud__dock {
   left: var(--safe-left);
-  bottom: calc(130 * var(--u) + var(--safe-bottom));
+  bottom: calc(125 * var(--u) + var(--safe-bottom));
 }
 
 .hud__quests {
   left: var(--safe-left);
-  bottom: calc(34 * var(--u) + var(--safe-bottom));
+  bottom: calc(22 * var(--u) + var(--safe-bottom));
 }
 
 .hud__hold {
-  right: calc(17 * var(--u) + var(--safe-right));
-  bottom: calc(19 * var(--u) + var(--safe-bottom));
+  right: calc(10 * var(--u) + var(--safe-right));
+  bottom: calc(15 * var(--u) + var(--safe-bottom));
 }
 
 .hud__hold .hud-button__icon {
@@ -344,36 +887,30 @@ button {
 
 .hud__hold .keycap {
   position: absolute;
-  right: calc(-12 * var(--u));
-  bottom: calc(-12 * var(--u));
+  right: calc(8 * var(--u));
+  bottom: calc(5 * var(--u));
   margin: 0;
 }
 
 /* Режимы (Figma): вываживание — только деньги и подсказка; улов — деньги, окно улова и трюм. */
-.hud[data-mode="reel"] > :not(.hud__money, .hint),
-.hud[data-mode="loot"] > :not(.hud__money, .hint, .hold, .loot, .finding),
-.hud[data-mode="hidden"] > :not(.summary, .finding) {
+.hud > * {
+  transition:
+    opacity var(--motion-base) var(--motion-ease),
+    visibility 0s linear;
+}
+
+.hud[data-mode="reel"] > :not(.hud__money, .hint, .toasts, .pause),
+.hud[data-mode="loot"] > :not(.hud__money, .hint, .toasts, .hold, .loot, .finding, .pause),
+.hud[data-mode="hidden"] > :not(.summary, .finding, .pause) {
   visibility: hidden;
   opacity: 0;
   pointer-events: none !important;
+  transition:
+    opacity var(--motion-base) var(--motion-ease-in),
+    visibility 0s linear var(--motion-base);
 }
 
-.hud > * {
-  transition: opacity var(--motion-base) var(--motion-ease);
-}
-
-.hud__zone.is-pulse {
-  animation: zone-pulse 900ms var(--motion-ease);
-}
-
-@keyframes zone-pulse {
-  30% {
-    transform: translateX(calc(10 * var(--u)));
-    filter: drop-shadow(0 0 calc(8 * var(--u)) var(--color-lantern-to));
-  }
-}
-
-/* ---------- Виртуальный стик (только тач): появляется под пальцем в нижней левой четверти ---------- */
+/* ================= Виртуальный стик (только тач): под пальцем в нижней левой четверти ================= */
 .hud__stick {
   position: absolute;
   left: calc(110 * var(--u) + var(--safe-left));
@@ -406,7 +943,7 @@ button {
   background: var(--color-panel-back);
   border: calc(3 * var(--u)) solid var(--color-text-muted);
   opacity: 0.35;
-  transition: opacity var(--motion-fast) linear;
+  transition: opacity var(--motion-base) var(--motion-ease);
 }
 
 .stick.is-active .stick__base {
@@ -426,35 +963,75 @@ button {
 }
 
 .stick.is-active .stick__knob {
-  border-color: var(--color-lantern-to);
+  border-color: var(--color-accent);
 }
 
-/* ---------- Подсказки ---------- */
+/* ================= Подсказки ================= */
+/* Подсказка внизу (Figma «Вываживание»: панель 490×95 у нижнего края, Regular 32, иконка мыши). */
 .hint {
   position: absolute;
   left: 50%;
-  bottom: calc(10 * var(--u) + var(--safe-bottom));
-  transform: translate(-50%, calc(20 * var(--u)));
+  bottom: var(--safe-bottom);
+  transform: translate(-50%, calc(24 * var(--u)));
   opacity: 0;
   transition:
-    opacity var(--motion-base) var(--motion-ease),
-    transform var(--motion-base) var(--motion-ease);
-  font-size: var(--fs-hud);
+    opacity var(--motion-base) var(--motion-ease-in),
+    transform var(--motion-base) var(--motion-ease-in);
+  z-index: var(--z-toast);
 }
 
 .hint.is-visible {
   opacity: 1;
   transform: translate(-50%, 0);
+  transition:
+    opacity var(--motion-slow) var(--motion-ease),
+    transform var(--motion-slow) var(--motion-ease);
 }
 
+.hint .panel--tip {
+  min-height: calc(82 * var(--u));
+  padding: 0 calc(38 * var(--u)) 0 calc(45 * var(--u));
+}
+
+.hint .panel__content {
+  gap: calc(14 * var(--u));
+  font-family: var(--type-hint-font);
+  font-size: var(--type-hint-size);
+  letter-spacing: var(--type-hint-tracking);
+  line-height: var(--type-hint-line);
+  white-space: nowrap;
+}
+
+.hint__icon .icon {
+  width: calc(26 * var(--u));
+  height: calc(30 * var(--u));
+}
+
+.hint__icon:empty {
+  display: none;
+}
+
+/* Подсказка у курсора (Figma «индикатор заброса»: «[ПКМ] Заброс»). */
 .cursor-hint {
   position: absolute;
   left: calc(24 * var(--u));
   top: calc(24 * var(--u));
   opacity: 0;
   transition: opacity var(--motion-fast) linear;
-  font-size: var(--fs-body);
   will-change: transform;
+}
+
+.cursor-hint .panel__content {
+  gap: calc(6 * var(--u));
+  font-family: var(--type-label-font);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
+  line-height: var(--type-label-line);
+}
+
+.cursor-hint .panel--hint {
+  min-height: calc(52 * var(--u));
+  padding: 0 calc(14 * var(--u));
 }
 
 .cursor-hint.is-visible {
@@ -477,7 +1054,7 @@ button {
   }
 }
 
-/* ---------- Указатель на причал (G) ---------- */
+/* ================= Указатель на причал (G, макет «Общий-указатель-причала») ================= */
 .dock-pointer {
   position: absolute;
   left: 0;
@@ -488,8 +1065,11 @@ button {
   margin-left: calc(-40 * var(--u));
   margin-top: calc(-40 * var(--u));
   width: calc(80 * var(--u));
-  font-family: var(--font-display);
-  text-shadow: 0 0 calc(6 * var(--u)) var(--color-panel);
+  font-family: var(--type-label-font);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
+  line-height: var(--type-label-line);
+  text-shadow: var(--shadow-text-on-water);
   opacity: 0;
   transition: opacity var(--motion-base) var(--motion-ease);
   will-change: transform;
@@ -499,50 +1079,49 @@ button {
   opacity: 1;
 }
 
-.dock-pointer__label {
-  font-size: var(--fs-caption);
-}
-
-.dock-pointer__meters {
-  font-size: var(--fs-body);
-}
-
 .dock-pointer__arrow {
   position: absolute;
   left: 50%;
   top: calc(100% + 18 * var(--u));
-  width: 0;
-  height: 0;
-  border-top: calc(14 * var(--u)) solid transparent;
-  border-bottom: calc(14 * var(--u)) solid transparent;
-  border-left: calc(26 * var(--u)) solid var(--color-money);
-  filter: drop-shadow(0 0 calc(6 * var(--u)) var(--color-money));
-  animation: dock-arrow 1.2s ease-in-out infinite;
+  width: calc(29 * var(--u));
+  height: calc(32 * var(--u));
+  background: var(--color-money);
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 22% 50%);
+  filter: drop-shadow(var(--shadow-glow-money));
+  animation: dock-arrow 1.6s var(--motion-ease-in-out) infinite;
+}
+
+.dock-pointer__arrow.has-asset {
+  background: var(--asset-dock-arrow) center / contain no-repeat;
+  clip-path: none;
 }
 
 @keyframes dock-arrow {
   50% {
-    filter: drop-shadow(0 0 calc(12 * var(--u)) var(--color-money));
+    opacity: 0.7;
   }
 }
 
-/* ---------- Поручения (Q) ---------- */
+/* ================= Поручения (Q) ================= */
 .quests {
   position: absolute;
   left: calc(110 * var(--u) + var(--safe-left));
-  bottom: calc(34 * var(--u) + var(--safe-bottom));
-  max-width: calc(420 * var(--u));
+  bottom: calc(22 * var(--u) + var(--safe-bottom));
+  max-width: calc(460 * var(--u));
   opacity: 0;
   transform: translateX(calc(-20 * var(--u)));
   transition:
-    opacity var(--motion-base) var(--motion-ease),
-    transform var(--motion-base) var(--motion-ease);
+    opacity var(--motion-base) var(--motion-ease-in),
+    transform var(--motion-base) var(--motion-ease-in);
   pointer-events: none;
 }
 
 .quests.is-open {
   opacity: 1;
   transform: none;
+  transition:
+    opacity var(--motion-slow) var(--motion-ease),
+    transform var(--motion-slow) var(--motion-ease);
 }
 
 .quests .panel__content {
@@ -552,67 +1131,39 @@ button {
 }
 
 .quests__title {
-  font-family: var(--font-display);
-  font-size: var(--fs-hud);
+  font-family: var(--type-heading-font);
+  font-size: var(--type-heading-size);
+  letter-spacing: var(--type-heading-tracking);
+  line-height: var(--type-heading-line);
+}
+
+.quests__list {
+  display: grid;
+  gap: var(--space-sm);
 }
 
 .quests__empty,
 .quests__fish {
-  font-size: var(--fs-caption);
+  font-family: var(--type-caption-font);
+  font-size: var(--type-caption-size);
+  letter-spacing: var(--type-caption-tracking);
+  line-height: var(--type-caption-line);
   color: var(--color-text-muted);
 }
 
-/* ---------- Окна: улов, итоги, находка ---------- */
-.loot,
-.summary,
-.finding {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--motion-slow) var(--motion-ease);
+.quests__name {
+  font-family: var(--type-label-font);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
 }
 
-.summary,
-.finding {
-  background: var(--color-scrim);
+/* ================= Окно улова (макет «Награда»: по центру экрана) ================= */
+.loot .window__panel {
+  margin-bottom: calc(20 * var(--u));
 }
 
-.loot.is-open,
-.summary.is-open,
-.finding.is-open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.loot.is-open .panel,
-.summary.is-open .panel,
-.finding.is-open .panel {
-  animation: window-in var(--motion-slow) var(--motion-ease);
-}
-
-@keyframes window-in {
-  from {
-    transform: scale(0.9) translateY(calc(30 * var(--u)));
-  }
-}
-
-/* Окно улова сдвинуто левее, когда справа открыт трюм (как в макете «Награда»). */
-.hud.is-hold-open .loot {
-  padding-right: calc(470 * var(--u));
-}
-
-.loot__body,
-.summary__body,
-.finding__body {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-md);
-  padding: var(--space-xl);
-  text-align: center;
-  font-family: var(--font-display);
+.loot .window__body {
+  padding-top: calc(48 * var(--u));
 }
 
 .loot__fish {
@@ -621,131 +1172,96 @@ button {
   object-fit: contain;
 }
 
-.loot.is-open .loot__fish {
-  animation: fish-in 620ms var(--motion-ease);
-}
-
-@keyframes fish-in {
-  0% {
-    transform: translateY(calc(60 * var(--u))) scale(0.7) rotate(-8deg);
-    opacity: 0;
-  }
-  60% {
-    transform: translateY(calc(-10 * var(--u))) scale(1.04) rotate(3deg);
-    opacity: 1;
-  }
-}
-
-.loot__name,
-.summary__title {
-  font-size: var(--fs-title);
+.loot__name {
+  margin-top: calc(-8 * var(--u));
 }
 
 .loot__price {
-  font-size: var(--fs-price);
-  color: var(--color-money);
+  margin-top: var(--space-sm);
 }
 
-.loot__buttons {
-  display: flex;
-  gap: var(--space-sm);
-  margin-top: var(--space-lg);
+/* Рыба «выныривает» в окно: тягуче, без отскока. */
+.loot.is-open .loot__fish {
+  animation: fish-in var(--motion-slower) var(--motion-ease);
 }
 
-.loot-btn {
-  position: relative;
-  min-width: calc(254 * var(--u));
-  height: calc(76 * var(--u));
-  padding: 0 var(--space-lg);
-  background: var(--color-neutral-bg) center / 100% 100% no-repeat;
-  font-family: var(--font-display);
-  font-size: var(--fs-button);
-  pointer-events: auto;
-  transition:
-    transform var(--motion-fast) var(--motion-ease),
-    filter var(--motion-fast) var(--motion-ease);
+@keyframes fish-in {
+  from {
+    transform: translateY(calc(50 * var(--u))) scale(0.85) rotate(-6deg);
+    opacity: 0;
+  }
 }
 
-.loot-btn--gray {
-  color: var(--color-neutral);
-}
-
-.loot-btn--green {
-  color: var(--color-accept);
-  background-color: var(--color-accept-bg);
-}
-
-.loot-btn:hover {
-  filter: brightness(1.25);
-}
-
-.loot-btn:active {
-  transform: scale(0.96);
-}
-
-.loot-btn .keycap {
-  width: auto;
-  min-width: calc(40 * var(--u));
-  padding: 0 calc(6 * var(--u));
-  position: absolute;
-  right: calc(-12 * var(--u));
-  top: calc(-12 * var(--u));
+/* ================= Итоги ночи и находка ================= */
+.summary .window__body,
+.finding .window__body {
+  justify-content: center;
+  gap: var(--space-md);
+  padding-bottom: var(--space-xxl);
 }
 
 .summary__line,
 .finding__text {
-  font-family: var(--font-text);
-  font-size: var(--fs-body);
   max-width: calc(560 * var(--u));
-  line-height: 1.4;
 }
 
 .summary__note {
-  font-family: var(--font-text);
-  font-size: var(--fs-caption);
-  color: var(--color-text-muted);
   max-width: calc(520 * var(--u));
+}
+
+.summary__body .btn,
+.finding__body .btn {
+  margin-top: var(--space-lg);
 }
 
 .summary.is-lost .summary__title {
   color: var(--color-danger);
 }
 
+.summary.is-open .summary__title {
+  animation: title-in var(--motion-slower) var(--motion-ease);
+}
+
+@keyframes title-in {
+  from {
+    opacity: 0;
+    letter-spacing: 0.08em;
+  }
+}
+
 .finding__kicker {
-  font-size: var(--fs-caption);
   color: var(--color-money);
 }
 
-.finding__title {
-  font-size: var(--fs-title);
-}
-
-/* ---------- Трюм (макет «Награда») ---------- */
+/* ================= Трюм (макет «Награда»: панель 460×656 у правого края, клетка 64, зазор 6) ================= */
 .hold {
-  --cell: calc(62 * var(--u));
-  --gap: calc(8 * var(--u));
+  --cell: calc(64 * var(--u));
+  --gap: calc(6 * var(--u));
   position: absolute;
-  top: calc(120 * var(--u) + var(--safe-top));
-  right: calc(var(--safe-right));
-  bottom: calc(28 * var(--u) + var(--safe-bottom));
+  top: calc(122 * var(--u) * var(--fit-y) + var(--safe-top));
+  right: var(--safe-right);
   display: flex;
   align-items: flex-start;
+  transform-origin: top right;
+  scale: var(--fit-y);
   transform: translateX(110%);
-  transition: transform var(--motion-slow) var(--motion-ease);
+  transition: transform var(--motion-base) var(--motion-ease-in);
   pointer-events: none;
 }
 
 .hold.is-open {
   transform: none;
+  transition: transform var(--motion-slow) var(--motion-ease);
 }
 
 .hold__panel {
   position: relative;
   display: grid;
-  gap: var(--space-md);
-  padding: var(--space-lg);
-  max-height: 100%;
-  overflow: auto;
+  align-content: start;
+  gap: var(--space-sm);
+  width: calc(460 * var(--u));
+  min-height: calc(656 * var(--u));
+  padding: 0 calc(21 * var(--u)) calc(4 * var(--u)) calc(22 * var(--u));
   background:
     repeating-linear-gradient(
       90deg,
@@ -754,24 +1270,53 @@ button {
     ),
     linear-gradient(180deg, var(--color-hold-wood-light), var(--color-hold-wood));
   border: calc(4 * var(--u)) solid var(--color-panel);
-  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  border-right: 0;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
   pointer-events: auto;
 }
 
-.hold__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-md);
-  font-family: var(--font-display);
+/* Телефон: кнопки крупнее (зона касания) — сетку поднимаем, чтобы трюм и крестик влезли по высоте. */
+@media (pointer: coarse) {
+  .hold__panel {
+    min-height: 0;
+  }
 }
 
-.hold__title {
-  font-size: var(--fs-hud);
+/* Дерево из Figma (--asset-hold-wood), когда экспортировано. */
+.hold.has-wood .hold__panel {
+  background: var(--asset-hold-wood) center / 100% 100% no-repeat;
+  border: 0;
+}
+
+.hold__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--space-sm);
+  min-height: calc(43 * var(--u));
+}
+
+.hold__foot .hold__row {
+  flex-wrap: nowrap;
+}
+
+/* Полоса над сеткой — 47 px (сетка с y 173, как в «Награде»), кнопки в ней ниже обычных sm. */
+@media (pointer: fine) {
+  .hold__foot {
+    height: calc(47 * var(--u));
+    margin-bottom: calc(-8 * var(--u));
+  }
+
+  .hold__foot .btn--sm {
+    min-height: calc(38 * var(--u));
+  }
 }
 
 .hold__value {
-  font-size: var(--fs-body);
+  font-family: var(--type-label-font);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
   color: var(--color-money);
 }
 
@@ -794,22 +1339,32 @@ button {
   pointer-events: none;
 }
 
+/* Клетка: пустая, «встанет» (.is-ok), «не встанет» (.is-bad), вне лодки (.is-void). */
 .hold__cell {
   background: var(--color-hold-cell);
   border: calc(2 * var(--u)) solid var(--color-hold-cell-border);
   transition: background var(--motion-fast) linear;
 }
 
+.hold.has-cell .hold__cell {
+  background: var(--asset-hold-cell) center / 100% 100% no-repeat;
+  border: 0;
+}
+
 .hold__cell.is-void {
   visibility: hidden;
 }
 
-.hold__cell.is-ok {
-  background: var(--color-place-ok);
+.hold__cell.is-ok,
+.hold.has-cell .hold__cell.is-ok {
+  background-color: var(--color-place-ok);
+  background-blend-mode: screen;
 }
 
-.hold__cell.is-bad {
-  background: var(--color-place-bad);
+.hold__cell.is-bad,
+.hold.has-cell .hold__cell.is-bad {
+  background-color: var(--color-place-bad);
+  background-blend-mode: screen;
 }
 
 .hold__piece {
@@ -825,6 +1380,7 @@ button {
 .hold__piece-cell {
   background: var(--color-panel-back);
   border-radius: var(--radius-sm);
+  transition: background var(--motion-fast) linear;
 }
 
 .hold__fish {
@@ -835,8 +1391,9 @@ button {
   height: 100%;
   object-fit: contain;
   transform: translate(-50%, -50%);
-  filter: drop-shadow(0 calc(4 * var(--u)) calc(4 * var(--u)) var(--color-panel));
+  filter: drop-shadow(var(--shadow-drop));
   pointer-events: none;
+  transition: transform var(--motion-base) var(--motion-ease);
 }
 
 /* Картинка горизонтальна; при повороте фигуры на 90° меняются стороны рамки. */
@@ -866,33 +1423,43 @@ button {
 }
 
 .hold__item:hover {
-  transform: scale(1.03);
+  transform: translateY(calc(-2 * var(--u)));
 }
 
 .hold__item.is-selected .hold__piece-cell {
   background: var(--color-place-ok);
 }
 
+/* Рыба легла в трюм: опускается сверху и «оседает». */
 .hold__item.is-new {
-  animation: piece-in 520ms var(--motion-ease);
+  animation: piece-in var(--motion-slower) var(--motion-ease);
 }
 
 @keyframes piece-in {
-  0% {
-    transform: scale(1.35) rotate(-6deg);
+  from {
+    transform: translateY(calc(-36 * var(--u))) scale(1.12);
     opacity: 0;
-  }
-  60% {
-    transform: scale(0.95) rotate(2deg);
-    opacity: 1;
+    filter: drop-shadow(var(--shadow-lift));
   }
 }
 
+/* Поворот: короткий доворот с конца. */
+.hold__item.is-rotated .hold__fish {
+  animation: piece-rotate var(--motion-base) var(--motion-ease);
+}
+
+@keyframes piece-rotate {
+  from {
+    rotate: -90deg;
+  }
+}
+
+/* Выбросить: рыба соскальзывает за борт. */
 .hold__item.is-gone {
   transition:
-    transform 220ms var(--motion-ease-in),
-    opacity 220ms linear;
-  transform: translateY(calc(40 * var(--u))) rotate(20deg) scale(0.7);
+    transform var(--motion-slow) var(--motion-ease-in),
+    opacity var(--motion-slow) linear;
+  transform: translateX(calc(60 * var(--u))) translateY(calc(30 * var(--u))) rotate(25deg) scale(0.7);
   opacity: 0;
 }
 
@@ -906,41 +1473,70 @@ button {
   top: 0;
   z-index: var(--z-overlay);
   pointer-events: none;
-  opacity: 0.9;
-  filter: drop-shadow(0 calc(10 * var(--u)) calc(10 * var(--u)) var(--color-panel));
+  opacity: 0.92;
+  filter: drop-shadow(var(--shadow-lift));
 }
 
+/* «В руке»: рыбе нет места — отдельная панель слева от трюма. */
 .hold__hand {
-  display: none;
-  gap: var(--space-sm);
-  justify-items: start;
+  position: absolute;
+  right: calc(100% + var(--space-lg));
+  top: 50%;
+  translate: 0 -50%;
+  width: calc(420 * var(--u));
+  opacity: 0;
+  transform: translateX(calc(20 * var(--u)));
+  pointer-events: none;
+  transition:
+    opacity var(--motion-base) var(--motion-ease-in),
+    transform var(--motion-base) var(--motion-ease-in);
 }
 
 .hold__hand.is-visible {
-  display: grid;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition:
+    opacity var(--motion-slow) var(--motion-ease),
+    transform var(--motion-slow) var(--motion-ease);
+}
+
+.hold__hand .panel__content {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm) 0;
 }
 
 .hold__hand-title {
-  font-family: var(--font-display);
-  font-size: var(--fs-body);
+  font-family: var(--type-heading-font);
+  font-size: var(--type-heading-size);
+  letter-spacing: var(--type-heading-tracking);
   color: var(--color-money);
 }
 
 .hold__hand-note {
-  font-size: var(--fs-caption);
+  font-family: var(--type-caption-font);
+  font-size: var(--type-caption-size);
+  letter-spacing: var(--type-caption-tracking);
+  line-height: var(--type-caption-line);
   color: var(--color-text-muted);
-  max-width: calc(420 * var(--u));
+}
+
+.hold__hand-slot {
+  padding: var(--space-sm) 0;
 }
 
 .hold__piece--hand {
   cursor: grab;
   touch-action: none;
-  animation: hand-wiggle 1.6s ease-in-out infinite;
+  animation: hand-wiggle 2.4s var(--motion-ease-in-out) infinite;
 }
 
 @keyframes hand-wiggle {
   50% {
-    transform: rotate(-3deg) translateY(calc(-4 * var(--u)));
+    transform: rotate(-2deg) translateY(calc(-4 * var(--u)));
   }
 }
 
@@ -952,55 +1548,67 @@ button {
 
 .hold__actions {
   visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--motion-base) var(--motion-ease),
+    visibility 0s linear var(--motion-base);
 }
 
 .hold__actions.is-visible {
   visibility: visible;
+  opacity: 1;
+  transition: opacity var(--motion-base) var(--motion-ease);
 }
 
-.hold__btn {
-  position: relative;
-  padding: var(--space-sm) var(--space-md);
-  background: var(--color-neutral-bg);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-display);
-  font-size: var(--fs-body);
-  pointer-events: auto;
-}
-
-.hold__btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.hold__btn--gray {
-  color: var(--color-neutral);
-}
-
-.hold__btn--danger.is-confirm {
-  color: var(--color-danger);
-  background: var(--color-place-bad);
-}
-
-.hold__btn .keycap {
-  margin-left: var(--space-sm);
-  width: calc(28 * var(--u));
-  height: calc(28 * var(--u));
-}
-
+/* Закрыть (макет «Награда»: [B] ×). Как «Причал»/«Квесты», только зеркально: подложка small прижата к правому краю,
+ * крестик внутри, хоткей заходит на её левый край. */
 .hold__close {
   position: absolute;
-  right: calc(17 * var(--u));
-  bottom: calc(-10 * var(--u));
+  right: 0;
+  top: calc(100% + 5 * var(--u));
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
   pointer-events: auto;
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+
+.hold__close .keycap {
+  position: relative;
+  z-index: 1;
+  margin-right: calc(-29 * var(--u));
+}
+
+.hold__close-panel .panel__back,
+.hold__close-panel .panel__front {
+  transform: scaleX(-1);
 }
 
 .hold__close-icon {
-  width: calc(44 * var(--u));
-  height: calc(44 * var(--u));
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  translate: calc(12 * var(--u)) 0;
+  transition: filter var(--motion-base) var(--motion-ease);
+}
+
+.hold__close:hover .hold__close-icon {
+  filter: drop-shadow(var(--shadow-glow-warm));
+}
+
+.hold__close:active {
+  transform: scale(0.96);
+}
+
+/* Телефон: блок чуть выше, чтобы целиком влез по высоте; зона касания — вся подложка. */
+@media (pointer: coarse) {
+  .hold__close {
+    top: calc(100% - 20 * var(--u));
+  }
+
+  .hold__close::after {
+    content: "";
+    position: absolute;
+    inset: calc(-4px / var(--fit-y));
+  }
 }
 
 /* Трюм открыт — сумка не нужна (на её месте крестик). */
@@ -1009,7 +1617,47 @@ button {
   pointer-events: none;
 }
 
-/* ---------- «Поверните телефон» ---------- */
+/* ================= Пауза (нет в Figma — собрана из компонентов) ================= */
+.pause {
+  z-index: var(--z-pause);
+  background: var(--color-scrim-strong);
+}
+
+.pause .window__body {
+  justify-content: center;
+  gap: var(--space-lg);
+  padding: var(--space-xl) var(--space-xxl);
+}
+
+.pause__buttons {
+  display: grid;
+  gap: var(--space-sm);
+  width: calc(360 * var(--u));
+}
+
+.pause__buttons .btn {
+  width: 100%;
+}
+
+.pause__controls {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-xs) var(--space-md);
+  align-items: center;
+  text-align: left;
+  color: var(--color-text-muted);
+}
+
+.pause__controls dt {
+  justify-self: end;
+  color: var(--color-text);
+}
+
+.pause__controls dd {
+  margin: 0;
+}
+
+/* ================= «Поверните телефон» (портрет: размеры в px устройства, не по макету) ================= */
 .rotate-overlay {
   position: fixed;
   inset: 0;
@@ -1032,7 +1680,7 @@ button {
   height: 96px;
   border: 4px solid var(--color-text);
   border-radius: 10px;
-  animation: rotate-phone 2.4s var(--motion-ease) infinite;
+  animation: rotate-phone 2.4s var(--motion-ease-in-out) infinite;
 }
 
 @keyframes rotate-phone {
@@ -1052,7 +1700,7 @@ button {
   }
 }
 
-/* ---------- Отладочная панель ---------- */
+/* ================= Отладочная панель (только разработка; размеры в px устройства) ================= */
 .debug {
   position: fixed;
   top: 8px;
@@ -1060,14 +1708,14 @@ button {
   bottom: 8px;
   width: min(420px, calc(100vw - 16px));
   overflow: auto;
-  background: rgba(8, 14, 18, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--color-debug-bg);
+  border: 1px solid var(--color-debug-border);
   border-radius: 8px;
   padding: 8px 12px 16px;
   font:
     12px / 1.4 system-ui,
     sans-serif;
-  color: #e8f0f2;
+  color: var(--color-debug-text);
   z-index: var(--z-debug);
   pointer-events: auto;
   display: none;
@@ -1098,7 +1746,7 @@ button {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #9fd3e0;
+  color: var(--color-debug-head);
 }
 
 .debug__row {
@@ -1109,8 +1757,8 @@ button {
 }
 
 .debug__btn {
-  background: #22343c;
-  border: 1px solid #3c5560;
+  background: var(--color-debug-button);
+  border: 1px solid var(--color-debug-button-border);
   border-radius: 4px;
   padding: 4px 8px;
   color: inherit;
@@ -1118,7 +1766,7 @@ button {
 
 .debug__btn:hover,
 .debug__btn.is-on {
-  background: #335260;
+  background: var(--color-debug-button-hover);
 }
 
 .debug__field {
@@ -1130,9 +1778,9 @@ button {
 
 .debug__field input[type="number"] {
   width: 80px;
-  background: #11202a;
+  background: var(--color-debug-field);
   color: inherit;
-  border: 1px solid #3c5560;
+  border: 1px solid var(--color-debug-button-border);
   border-radius: 3px;
 }
 
@@ -1153,45 +1801,32 @@ button {
 }
 
 .debug__list .is-error {
-  color: #ff8a80;
+  color: var(--color-debug-error);
 }
 
 .debug-toggle {
   position: fixed;
   top: calc(8px + var(--safe-top));
   left: 50%;
-  transform: translateX(-50%) translateY(calc(70 * var(--u)));
+  transform: translateX(-50%) translateY(calc(170 * var(--u)));
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.5);
-  color: #fff;
+  background: var(--color-scrim);
+  color: var(--color-text);
   font-size: 18px;
   z-index: var(--z-debug);
   pointer-events: auto;
   opacity: 0.6;
 }
 
-/* ---------- Невысокие экраны (телефон горизонтально): окна и трюм компактнее ---------- */
-@media (max-height: 520px) {
-  .loot .panel--big,
-  .summary .panel--big,
-  .finding .panel--big {
-    zoom: 0.68;
-  }
-
-  .hold {
-    --cell: calc(40 * var(--u));
-    --gap: calc(5 * var(--u));
-    top: calc(112 * var(--u) + var(--safe-top));
-  }
-
-  .hold__panel {
-    padding: var(--space-md);
-    gap: var(--space-sm);
-  }
-
-  .hud.is-hold-open .loot {
-    padding-right: calc(330 * var(--u));
-  }
+.fatal-error {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 16px;
+  color: var(--color-text);
+  background: var(--color-debug-error-bg);
+  white-space: pre-wrap;
+  z-index: var(--z-debug);
 }

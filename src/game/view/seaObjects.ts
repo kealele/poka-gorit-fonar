@@ -5,7 +5,7 @@ import { hex, TOKENS } from '@ui/tokens';
 import * as Phaser from 'phaser';
 import { assetEntry } from '../../assets/registry';
 import { type AnimConfig, pick } from '../anim/config';
-import { FX_TEXTURES } from '../anim/director';
+import { FX_RING_RADIUS, FX_TEXTURES } from '../anim/director';
 import { DEPTH } from './boatView';
 import { makeVisual } from './visual';
 
@@ -62,7 +62,7 @@ export class SeaObjects {
       .image(x, y, FX_TEXTURES.ring)
       .setDepth(DEPTH.hazards - 0.5)
       .setTint(hex(TOKENS.color.foam));
-    const s = r / 64;
+    const s = r / FX_RING_RADIUS;
     ring.setScale(s).setAlpha(0);
     this.scene.tweens.add({
       targets: ring,
@@ -129,11 +129,11 @@ export class SeaObjects {
     fitTo(img, id, h.r * 2.3);
     img.setRotation(h.angle);
     const foam = this.scene.add.image(0, 0, FX_TEXTURES.ring).setTint(hex(TOKENS.color.foam)).setAlpha(0.25);
-    foam.setScale((h.r * 1.25) / 64);
+    foam.setScale((h.r * 1.25) / FX_RING_RADIUS);
     const c = this.scene.add.container(h.x, h.y, [foam, img]).setDepth(DEPTH.hazards);
     this.scene.tweens.add({
       targets: foam,
-      scale: (h.r * 1.5) / 64,
+      scale: (h.r * 1.5) / FX_RING_RADIUS,
       alpha: 0,
       duration: 2400,
       repeat: -1,
@@ -253,7 +253,7 @@ class SpotView {
       const ring = scene.add.image(0, 0, FX_TEXTURES.ring).setTint(foam).setAlpha(0);
       scene.tweens.add({
         targets: ring,
-        scale: { from: (s.r * 0.2) / 64, to: (s.r * 1.1) / 64 },
+        scale: { from: (s.r * 0.2) / FX_RING_RADIUS, to: (s.r * 1.1) / FX_RING_RADIUS },
         alpha: { from: 0.55, to: 0 },
         duration: c.ringMs,
         delay: (i * c.ringMs) / 3,

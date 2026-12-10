@@ -8,9 +8,11 @@ import { hudButton } from '../components/hudButton';
 import { LanternBar } from '../components/lanternBar';
 import { MoneyCounter } from '../components/moneyCounter';
 import { panel } from '../components/panel';
+import { Toasts } from '../components/toast';
 import { VirtualStick } from '../components/virtualStick';
 import { h } from '../dom';
 import { HoldPanel } from './holdPanel';
+import { PauseWindow } from './pauseWindow';
 import { DockPointer, FindingWindow, LootWindow, NightSummary, QuestsPanel } from './seaWindows';
 
 /** Режим HUD: в море — всё; вываживание — только деньги и подсказка (Figma); улов — деньги и трюм; скрыт — заставки. */
@@ -31,13 +33,14 @@ export class Hud {
   readonly summary: NightSummary;
   readonly finding: FindingWindow;
   readonly quests: QuestsPanel;
+  readonly toasts = new Toasts();
+  readonly pause: PauseWindow;
   private readonly lantern = new LanternBar();
   private readonly money: MoneyCounter;
   private readonly zoneTitle = h('div.zone__title', {}, TEXTS.hud.zoneTitle);
   private readonly zoneName = h('div.zone__name', {}, TEXTS.hud.zoneSubtitle);
   private readonly buttons: Record<'dock' | 'quests' | 'hold', HTMLButtonElement>;
   private readonly offs: (() => void)[] = [];
-  private hintTimer = 0;
   private placeId = '';
   private dockOn = false;
   private questsOn = false;
@@ -71,6 +74,7 @@ export class Hud {
         skin: 'circle',
         icon: 'ui.icon.bag',
         key: TEXTS.keys.hold,
+        keyRound: true,
         label: TEXTS.hud.hold,
         className: 'hud__hold',
         onPress: press('hold'),
@@ -84,6 +88,8 @@ export class Hud {
     this.summary = new NightSummary(model);
     this.finding = new FindingWindow(model);
     this.quests = new QuestsPanel(model);
+    // Пауза — только по Esc / P (решение автора 2026-12-10: кнопки паузы на экране нет).
+    this.pause = new PauseWindow(model);
     const stick = new VirtualStick(
       (x, y) => controls.setStick(x, y),
       (x, y) => this.onTap(x, y),
@@ -104,18 +110,21 @@ export class Hud {
       this.loot.el,
       this.finding.el,
       this.summary.el,
+      this.toasts.el,
       this.hint.el,
       this.cursorHint.el,
+      this.pause.el,
     );
     const ev = model.events;
     this.offs.push(
       ev.on('money:changed', (e) => this.money.set(e.money)),
       controls.events.on('action', ({ action }) => this.onAction(action)),
       ev.on('zone:entered', () => this.syncZone(true)),
-      ev.on('zone:blocked', (e) => this.flash(TEXTS.hints.zoneBlocked[e.zoneId] ?? TEXTS.hints.zoneBlockedDefault, 3200)),
+      ev.on('zone:blocked', (e) => this.toasts.show(TEXTS.hints.zoneBlocked[e.zoneId] ?? TEXTS.hints.zoneBlockedDefault, { ms: 3200 })),
       ev.on('lantern:out', () => this.hint.show(TEXTS.hints.dark)),
       ev.on('night:ended', () => {
         this.hint.hide();
+        this.toasts.clear();
         this.setMode('hidden');
       }),
       ev.on('night:started', () => {
@@ -127,7 +136,8 @@ export class Hud {
       ev.on('reel:figure', () => this.hint.show(TEXTS.hints.reel, 'ui.icon.mouse-lmb')),
       ev.on('fish:escaped', () => {
         this.setMode('sea');
-        this.flash(TEXTS.hints.escaped, 2200);
+        this.hint.hide();
+        this.toasts.show(TEXTS.hints.escaped, { tone: 'danger' });
       }),
       ev.on('fish:caught', () => {
         this.hint.hide();
@@ -135,7 +145,7 @@ export class Hud {
       }),
       ev.on('loot:taken', (e) => {
         if (e.placed) this.setMode('sea');
-        else this.hint.show(TEXTS.hints.noRoom);
+        else this.toasts.show(TEXTS.hints.noRoom, { tone: 'warn', ms: 3600 });
       }),
       ev.on('hold:placed', () => {
         if (this.model.sea.phase === 'sail') {
@@ -147,7 +157,7 @@ export class Hud {
         this.setMode('sea');
         this.hint.hide();
       }),
-      ev.on('cast:empty', () => this.flash(TEXTS.hints.castEmpty, 2600)),
+      ev.on('cast:empty', () => this.toasts.show(TEXTS.hints.castEmpty)),
     );
     this.setMode('sea');
     this.syncZone(false);
@@ -164,18 +174,20 @@ export class Hud {
       this.quests.setOpen(this.questsOn);
     } else if (action === 'hold') {
       // Во время вываживания трюм не открывается (решение автора 2026-12-09).
-      if (this.model.sea.phase === 'reel') return;
+      if (this.model.sea.phase === 'reel' || this.pause.isOpen) return;
       this.holdPanel.toggle();
+    } else if (action === 'pause') {
+      // Escape по порядку: открытое окно (находка, трюм) → пауза.
+      if (!this.pause.isOpen && this.finding.window.isOpen) this.finding.window.close();
+      else if (!this.pause.isOpen && this.holdPanel.isOpen && this.model.sea.loot?.stage !== 'hand') this.holdPanel.setOpen(false);
+      else this.pause.toggle();
     }
   }
 
   /** Окна поверх моря, при которых клик по воде — не заброс. */
   isBlocking(): boolean {
     return (
-      this.holdPanel.isOpen ||
-      this.loot.el.classList.contains('is-open') ||
-      this.summary.el.classList.contains('is-open') ||
-      this.finding.el.classList.contains('is-open')
+      this.holdPanel.isOpen || this.loot.window.isOpen || this.summary.window.isOpen || this.finding.window.isOpen || this.pause.isOpen
     );
   }
 
@@ -201,15 +213,6 @@ export class Hud {
     }
   }
 
-  /** Короткая подсказка внизу, которая сама прячется. */
-  private flash(text: string, ms: number): void {
-    window.clearTimeout(this.hintTimer);
-    this.hint.show(text);
-    this.hintTimer = window.setTimeout(() => {
-      if (this.model.sea.phase === 'sail' && !this.model.sea.dark) this.hint.hide();
-    }, ms);
-  }
-
   /** Вызывать каждый кадр: читает непрерывные значения модели (свет фонаря, место). */
   update(): void {
     this.lantern.set(this.model.lantern.fraction, this.model.lantern.lit);
@@ -224,6 +227,7 @@ export class Hud {
     for (const off of this.offs) off();
     this.holdPanel.destroy();
     this.loot.destroy();
+    this.pause.window.destroy();
     this.el.remove();
   }
 }

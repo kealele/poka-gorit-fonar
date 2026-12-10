@@ -1,5 +1,6 @@
-import { assetEntry, assetUrl } from '../../assets/registry';
+import { assetEntry, assetUrl, stretchUrl } from '../../assets/registry';
 import { h } from '../dom';
+import { flowLayer } from '../flow';
 
 /** Иконка из реестра (SVG). Нет файла — пустой квадрат-заглушка того же размера. */
 export function icon(id: string, className = ''): HTMLElement {
@@ -18,6 +19,9 @@ export function icon(id: string, className = ''): HTMLElement {
 
 /** Плашка хоткея («G», «Q», «B») — показывается только на ПК (класс скрывается на тач-устройствах). */
 export function keycap(key: string): HTMLElement {
-  const url = assetUrl('ui.keycap');
-  return h('span.keycap', { style: url ? { backgroundImage: `url("${url}")` } : {} }, key);
+  // Форма из Figma (bind.svg, «рваный» край, медленно течёт); без файла — серый квадрат по токену.
+  const url = stretchUrl('ui.keycap');
+  const el = h('span.keycap', {}, url ? flowLayer('ui.keycap', 'keycap__bg') : null, h('span.keycap__label', {}, key));
+  if (url) el.classList.add('keycap--asset');
+  return el;
 }

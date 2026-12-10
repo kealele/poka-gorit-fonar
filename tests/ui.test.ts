@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MemoryStorage } from '../src/core/deps';
 import { ANIM_DEFAULTS, AnimTuning, pick } from '../src/game/anim/config';
 import { formatMoney } from '../src/ui/format';
-import { hex, TOKENS, uiScale } from '../src/ui/tokens';
+import { fitY, hex, TOKENS, uiScale } from '../src/ui/tokens';
 
 describe('Формат денег (как в Figma)', () => {
   it('«$2 157»: знак $ и пробел между тысячами', () => {
@@ -14,12 +15,35 @@ describe('Формат денег (как в Figma)', () => {
 
 describe('Токены', () => {
   it('hex(): #RRGGBB → число для Phaser, ошибка на не-hex', () => {
-    expect(hex('#FFC400')).toBe(0xffc400);
+    expect(hex('#FFC300')).toBe(0xffc300);
     expect(() => hex('red')).toThrow();
   });
 
   it('все цвета токенов Phaser-совместимы или rgba', () => {
     for (const v of Object.values(TOKENS.color)) expect(v).toMatch(/^(#[0-9A-F]{6}|rgba\(.+\))$/i);
+  });
+
+  it('роли типографики и тени ссылаются на существующие шрифты и цвета', () => {
+    for (const v of Object.values(TOKENS.type)) {
+      expect(TOKENS.font).toHaveProperty(v.font);
+      expect(v.size).toBeGreaterThan(0);
+    }
+    for (const v of Object.values(TOKENS.shadow)) expect(TOKENS.color).toHaveProperty(v.color);
+  });
+
+  it('окна ужимаются по высоте только там, где масштаб упёрся в минимум (телефон)', () => {
+    expect(fitY(1920, 900)).toBe(1);
+    expect(fitY(1366, 768)).toBe(1);
+    expect(fitY(812, 375)).toBeCloseTo(375 / 540, 5);
+  });
+
+  it.each(['src/ui/styles.css', 'src/ui/showcase/showcase.css'])('%s: цвета и шрифты только через токены', (file) => {
+    // Отладочная панель — инструмент разработки, свои px-размеры и системный шрифт допустимы.
+    const css = readFileSync(file, 'utf8').split('Отладочная панель')[0] ?? '';
+    const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(noComments.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([]);
+    expect(noComments.match(/\brgba?\(/gi) ?? []).toEqual([]);
+    expect(noComments.match(/font-family:(?!\s*var\()[^;]+;/gi) ?? []).toEqual([]);
   });
 
   it('масштаб интерфейса: 1 на макете 1920×900, не мельче 0.6 на телефоне, не крупнее 1.5', () => {
