@@ -26,6 +26,8 @@ export interface FishStats {
   holdShape: CellShape;
   /** Пул фигур вываживания (ID из figures). */
   figures: readonly string[];
+  /** true — временные тестовые числа агента до ответа автора (game-concept 15.1). */
+  provisional?: boolean;
 }
 
 export interface FishDef {
@@ -64,6 +66,17 @@ export interface FigureDef {
   tier?: number;
   /** true — заглушка из прототипа magic-fishing. */
   placeholder?: boolean;
+}
+
+/**
+ * Именованное место в море (вторая строка плашки зоны, решение автора 2026-12-09). Названия — автор.
+ * Положение: угол от острова (0° — восток, 90° — юг, как на экране) и удалённость в секундах хода от причала.
+ */
+export interface PlaceDef {
+  id: string;
+  name: string;
+  angleDeg: number;
+  radiusSec: number;
 }
 
 export type UpgradeKind = 'boat' | 'rod' | 'gear';
@@ -120,6 +133,8 @@ export interface GameContent {
   upgrades: readonly UpgradeDef[];
   findings: readonly FindingDef[];
   orders: readonly OrderDef[];
+  /** Именованные места в море. */
+  places: readonly PlaceDef[];
   /** Формы трюма: 'start' — стартовая; улучшения лодки ссылаются на свои формы через эффект holdShape. */
   holds: Readonly<Record<string, CellShape>>;
 }

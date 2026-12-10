@@ -18,5 +18,7 @@ export class LanternBar {
     this.last = f;
     this.fill.style.transform = `scaleX(${f})`;
     this.el.classList.toggle('is-out', !lit && f <= 0);
+    // Мало света — полоса тревожно пульсирует (порог — как мерцание света в сцене, последние 20%).
+    this.el.classList.toggle('is-low', f > 0 && f < 0.2);
   }
 }

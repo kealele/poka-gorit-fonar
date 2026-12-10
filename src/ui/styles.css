@@ -156,6 +156,10 @@ button {
   height: calc(40 * var(--u));
 }
 
+.icon--mirror {
+  transform: scaleX(-1);
+}
+
 .icon--missing {
   border: calc(2 * var(--u)) dashed var(--color-text-muted);
   border-radius: var(--radius-sm);
@@ -258,6 +262,17 @@ button {
   opacity: 0;
 }
 
+.lantern.is-low .lantern__fill {
+  animation: lantern-low 0.9s ease-in-out infinite;
+}
+
+@keyframes lantern-low {
+  50% {
+    opacity: 0.45;
+    filter: brightness(1.6);
+  }
+}
+
 .hud__money {
   position: absolute;
   top: calc(47 * var(--u) + var(--safe-top));
@@ -334,17 +349,37 @@ button {
   margin: 0;
 }
 
-/* Режим вываживания (Figma): только деньги и подсказка. */
+/* Режимы (Figma): вываживание — только деньги и подсказка; улов — деньги, окно улова и трюм. */
 .hud[data-mode="reel"] > :not(.hud__money, .hint),
-.hud[data-mode="hidden"] > * {
-  display: none;
+.hud[data-mode="loot"] > :not(.hud__money, .hint, .hold, .loot, .finding),
+.hud[data-mode="hidden"] > :not(.summary, .finding) {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none !important;
 }
 
-/* ---------- Виртуальный стик (только тач) ---------- */
+.hud > * {
+  transition: opacity var(--motion-base) var(--motion-ease);
+}
+
+.hud__zone.is-pulse {
+  animation: zone-pulse 900ms var(--motion-ease);
+}
+
+@keyframes zone-pulse {
+  30% {
+    transform: translateX(calc(10 * var(--u)));
+    filter: drop-shadow(0 0 calc(8 * var(--u)) var(--color-lantern-to));
+  }
+}
+
+/* ---------- Виртуальный стик (только тач): появляется под пальцем в нижней левой четверти ---------- */
 .hud__stick {
   position: absolute;
-  left: calc(150 * var(--u) + var(--safe-left));
-  bottom: calc(40 * var(--u) + var(--safe-bottom));
+  left: calc(110 * var(--u) + var(--safe-left));
+  bottom: 0;
+  width: calc(50vw - 110 * var(--u));
+  height: 55vh;
   display: none;
 }
 
@@ -355,18 +390,27 @@ button {
 }
 
 .stick {
-  position: relative;
-  width: calc(220 * var(--u));
-  height: calc(220 * var(--u));
+  position: absolute;
+  inset: 0;
   touch-action: none;
 }
 
 .stick__base {
   position: absolute;
-  inset: 0;
+  left: 30%;
+  top: 60%;
+  width: calc(200 * var(--u));
+  height: calc(200 * var(--u));
+  transform: translate(-50%, -50%);
   border-radius: 50%;
   background: var(--color-panel-back);
   border: calc(3 * var(--u)) solid var(--color-text-muted);
+  opacity: 0.35;
+  transition: opacity var(--motion-fast) linear;
+}
+
+.stick.is-active .stick__base {
+  opacity: 1;
 }
 
 .stick__knob {
@@ -417,6 +461,11 @@ button {
   opacity: 1;
 }
 
+.cursor-hint.is-visible.is-dim {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
 .cursor-hint__icon {
   width: calc(22 * var(--u));
   height: calc(22 * var(--u));
@@ -426,6 +475,538 @@ button {
   .cursor-hint {
     display: none;
   }
+}
+
+/* ---------- Указатель на причал (G) ---------- */
+.dock-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: calc(2 * var(--u));
+  margin-left: calc(-40 * var(--u));
+  margin-top: calc(-40 * var(--u));
+  width: calc(80 * var(--u));
+  font-family: var(--font-display);
+  text-shadow: 0 0 calc(6 * var(--u)) var(--color-panel);
+  opacity: 0;
+  transition: opacity var(--motion-base) var(--motion-ease);
+  will-change: transform;
+}
+
+.dock-pointer.is-visible {
+  opacity: 1;
+}
+
+.dock-pointer__label {
+  font-size: var(--fs-caption);
+}
+
+.dock-pointer__meters {
+  font-size: var(--fs-body);
+}
+
+.dock-pointer__arrow {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 18 * var(--u));
+  width: 0;
+  height: 0;
+  border-top: calc(14 * var(--u)) solid transparent;
+  border-bottom: calc(14 * var(--u)) solid transparent;
+  border-left: calc(26 * var(--u)) solid var(--color-money);
+  filter: drop-shadow(0 0 calc(6 * var(--u)) var(--color-money));
+  animation: dock-arrow 1.2s ease-in-out infinite;
+}
+
+@keyframes dock-arrow {
+  50% {
+    filter: drop-shadow(0 0 calc(12 * var(--u)) var(--color-money));
+  }
+}
+
+/* ---------- Поручения (Q) ---------- */
+.quests {
+  position: absolute;
+  left: calc(110 * var(--u) + var(--safe-left));
+  bottom: calc(34 * var(--u) + var(--safe-bottom));
+  max-width: calc(420 * var(--u));
+  opacity: 0;
+  transform: translateX(calc(-20 * var(--u)));
+  transition:
+    opacity var(--motion-base) var(--motion-ease),
+    transform var(--motion-base) var(--motion-ease);
+  pointer-events: none;
+}
+
+.quests.is-open {
+  opacity: 1;
+  transform: none;
+}
+
+.quests .panel__content {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.quests__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-hud);
+}
+
+.quests__empty,
+.quests__fish {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Окна: улов, итоги, находка ---------- */
+.loot,
+.summary,
+.finding {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-slow) var(--motion-ease);
+}
+
+.summary,
+.finding {
+  background: var(--color-scrim);
+}
+
+.loot.is-open,
+.summary.is-open,
+.finding.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.loot.is-open .panel,
+.summary.is-open .panel,
+.finding.is-open .panel {
+  animation: window-in var(--motion-slow) var(--motion-ease);
+}
+
+@keyframes window-in {
+  from {
+    transform: scale(0.9) translateY(calc(30 * var(--u)));
+  }
+}
+
+/* Окно улова сдвинуто левее, когда справа открыт трюм (как в макете «Награда»). */
+.hud.is-hold-open .loot {
+  padding-right: calc(470 * var(--u));
+}
+
+.loot__body,
+.summary__body,
+.finding__body {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xl);
+  text-align: center;
+  font-family: var(--font-display);
+}
+
+.loot__fish {
+  width: calc(480 * var(--u));
+  height: calc(277 * var(--u));
+  object-fit: contain;
+}
+
+.loot.is-open .loot__fish {
+  animation: fish-in 620ms var(--motion-ease);
+}
+
+@keyframes fish-in {
+  0% {
+    transform: translateY(calc(60 * var(--u))) scale(0.7) rotate(-8deg);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(calc(-10 * var(--u))) scale(1.04) rotate(3deg);
+    opacity: 1;
+  }
+}
+
+.loot__name,
+.summary__title {
+  font-size: var(--fs-title);
+}
+
+.loot__price {
+  font-size: var(--fs-price);
+  color: var(--color-money);
+}
+
+.loot__buttons {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}
+
+.loot-btn {
+  position: relative;
+  min-width: calc(254 * var(--u));
+  height: calc(76 * var(--u));
+  padding: 0 var(--space-lg);
+  background: var(--color-neutral-bg) center / 100% 100% no-repeat;
+  font-family: var(--font-display);
+  font-size: var(--fs-button);
+  pointer-events: auto;
+  transition:
+    transform var(--motion-fast) var(--motion-ease),
+    filter var(--motion-fast) var(--motion-ease);
+}
+
+.loot-btn--gray {
+  color: var(--color-neutral);
+}
+
+.loot-btn--green {
+  color: var(--color-accept);
+  background-color: var(--color-accept-bg);
+}
+
+.loot-btn:hover {
+  filter: brightness(1.25);
+}
+
+.loot-btn:active {
+  transform: scale(0.96);
+}
+
+.loot-btn .keycap {
+  width: auto;
+  min-width: calc(40 * var(--u));
+  padding: 0 calc(6 * var(--u));
+  position: absolute;
+  right: calc(-12 * var(--u));
+  top: calc(-12 * var(--u));
+}
+
+.summary__line,
+.finding__text {
+  font-family: var(--font-text);
+  font-size: var(--fs-body);
+  max-width: calc(560 * var(--u));
+  line-height: 1.4;
+}
+
+.summary__note {
+  font-family: var(--font-text);
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+  max-width: calc(520 * var(--u));
+}
+
+.summary.is-lost .summary__title {
+  color: var(--color-danger);
+}
+
+.finding__kicker {
+  font-size: var(--fs-caption);
+  color: var(--color-money);
+}
+
+.finding__title {
+  font-size: var(--fs-title);
+}
+
+/* ---------- Трюм (макет «Награда») ---------- */
+.hold {
+  --cell: calc(62 * var(--u));
+  --gap: calc(8 * var(--u));
+  position: absolute;
+  top: calc(120 * var(--u) + var(--safe-top));
+  right: calc(var(--safe-right));
+  bottom: calc(28 * var(--u) + var(--safe-bottom));
+  display: flex;
+  align-items: flex-start;
+  transform: translateX(110%);
+  transition: transform var(--motion-slow) var(--motion-ease);
+  pointer-events: none;
+}
+
+.hold.is-open {
+  transform: none;
+}
+
+.hold__panel {
+  position: relative;
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  max-height: 100%;
+  overflow: auto;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(118 * var(--u)),
+      var(--color-hold-wood-light) calc(118 * var(--u)) calc(122 * var(--u))
+    ),
+    linear-gradient(180deg, var(--color-hold-wood-light), var(--color-hold-wood));
+  border: calc(4 * var(--u)) solid var(--color-panel);
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  pointer-events: auto;
+}
+
+.hold__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-md);
+  font-family: var(--font-display);
+}
+
+.hold__title {
+  font-size: var(--fs-hud);
+}
+
+.hold__value {
+  font-size: var(--fs-body);
+  color: var(--color-money);
+}
+
+.hold__board {
+  position: relative;
+}
+
+.hold__grid,
+.hold__items {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  grid-template-rows: repeat(var(--rows), var(--cell));
+  gap: var(--gap);
+}
+
+.hold__items {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.hold__cell {
+  background: var(--color-hold-cell);
+  border: calc(2 * var(--u)) solid var(--color-hold-cell-border);
+  transition: background var(--motion-fast) linear;
+}
+
+.hold__cell.is-void {
+  visibility: hidden;
+}
+
+.hold__cell.is-ok {
+  background: var(--color-place-ok);
+}
+
+.hold__cell.is-bad {
+  background: var(--color-place-bad);
+}
+
+.hold__piece {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--w), var(--cell));
+  grid-template-rows: repeat(var(--h), var(--cell));
+  gap: var(--gap);
+  width: calc(var(--w) * var(--cell) + (var(--w) - 1) * var(--gap));
+  height: calc(var(--h) * var(--cell) + (var(--h) - 1) * var(--gap));
+}
+
+.hold__piece-cell {
+  background: var(--color-panel-back);
+  border-radius: var(--radius-sm);
+}
+
+.hold__fish {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 calc(4 * var(--u)) calc(4 * var(--u)) var(--color-panel));
+  pointer-events: none;
+}
+
+/* Картинка горизонтальна; при повороте фигуры на 90° меняются стороны рамки. */
+.hold__fish.is-rot1,
+.hold__fish.is-rot3 {
+  width: calc(var(--h) * var(--cell) + (var(--h) - 1) * var(--gap));
+  height: calc(var(--w) * var(--cell) + (var(--w) - 1) * var(--gap));
+}
+.hold__fish.is-rot1 {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.hold__fish.is-rot2 {
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+.hold__fish.is-rot3 {
+  transform: translate(-50%, -50%) rotate(270deg);
+}
+
+.hold__item {
+  position: absolute;
+  left: calc(var(--x) * (var(--cell) + var(--gap)));
+  top: calc(var(--y) * (var(--cell) + var(--gap)));
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+
+.hold__item:hover {
+  transform: scale(1.03);
+}
+
+.hold__item.is-selected .hold__piece-cell {
+  background: var(--color-place-ok);
+}
+
+.hold__item.is-new {
+  animation: piece-in 520ms var(--motion-ease);
+}
+
+@keyframes piece-in {
+  0% {
+    transform: scale(1.35) rotate(-6deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.95) rotate(2deg);
+    opacity: 1;
+  }
+}
+
+.hold__item.is-gone {
+  transition:
+    transform 220ms var(--motion-ease-in),
+    opacity 220ms linear;
+  transform: translateY(calc(40 * var(--u))) rotate(20deg) scale(0.7);
+  opacity: 0;
+}
+
+.hold.is-dragging .hold__item {
+  pointer-events: none;
+}
+
+.hold__ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-overlay);
+  pointer-events: none;
+  opacity: 0.9;
+  filter: drop-shadow(0 calc(10 * var(--u)) calc(10 * var(--u)) var(--color-panel));
+}
+
+.hold__hand {
+  display: none;
+  gap: var(--space-sm);
+  justify-items: start;
+}
+
+.hold__hand.is-visible {
+  display: grid;
+}
+
+.hold__hand-title {
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
+  color: var(--color-money);
+}
+
+.hold__hand-note {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+  max-width: calc(420 * var(--u));
+}
+
+.hold__piece--hand {
+  cursor: grab;
+  touch-action: none;
+  animation: hand-wiggle 1.6s ease-in-out infinite;
+}
+
+@keyframes hand-wiggle {
+  50% {
+    transform: rotate(-3deg) translateY(calc(-4 * var(--u)));
+  }
+}
+
+.hold__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.hold__actions {
+  visibility: hidden;
+}
+
+.hold__actions.is-visible {
+  visibility: visible;
+}
+
+.hold__btn {
+  position: relative;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-neutral-bg);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
+  pointer-events: auto;
+}
+
+.hold__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.hold__btn--gray {
+  color: var(--color-neutral);
+}
+
+.hold__btn--danger.is-confirm {
+  color: var(--color-danger);
+  background: var(--color-place-bad);
+}
+
+.hold__btn .keycap {
+  margin-left: var(--space-sm);
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+}
+
+.hold__close {
+  position: absolute;
+  right: calc(17 * var(--u));
+  bottom: calc(-10 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  pointer-events: auto;
+}
+
+.hold__close-icon {
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+}
+
+/* Трюм открыт — сумка не нужна (на её месте крестик). */
+.hud.is-hold-open .hud__hold {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* ---------- «Поверните телефон» ---------- */
@@ -589,4 +1170,28 @@ button {
   z-index: var(--z-debug);
   pointer-events: auto;
   opacity: 0.6;
+}
+
+/* ---------- Невысокие экраны (телефон горизонтально): окна и трюм компактнее ---------- */
+@media (max-height: 520px) {
+  .loot .panel--big,
+  .summary .panel--big,
+  .finding .panel--big {
+    zoom: 0.68;
+  }
+
+  .hold {
+    --cell: calc(40 * var(--u));
+    --gap: calc(5 * var(--u));
+    top: calc(112 * var(--u) + var(--safe-top));
+  }
+
+  .hold__panel {
+    padding: var(--space-md);
+    gap: var(--space-sm);
+  }
+
+  .hud.is-hold-open .loot {
+    padding-right: calc(330 * var(--u));
+  }
 }

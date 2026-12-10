@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import type { PlaceholderSpec } from '../../assets/manifest';
 import { assetEntry, assetIds, assetUrl } from '../../assets/registry';
+import { drawPlaceholder } from '../view/placeholders';
 import { animKey } from '../view/visual';
 
 export const SCENES = { boot: 'boot', sea: 'sea' } as const;
@@ -41,12 +42,18 @@ export class BootScene extends Phaser.Scene {
         }
       }
     }
+    // Тайл моря повторяется (размер — степень двойки, WebGL1 это требует).
+    if (this.textures.exists('world.water')) this.textures.get('world.water').setWrap(Phaser.Textures.WrapMode.REPEAT);
     this.scene.start(SCENES.sea);
   }
 }
 
 /** Заглушка: полупрозрачный прямоугольник с крестом и «носом» справа (видно направление). */
 function makePlaceholder(scene: Phaser.Scene, id: string, spec?: PlaceholderSpec): void {
+  if (spec?.style) {
+    drawPlaceholder(scene, id, { ...spec, style: spec.style });
+    return;
+  }
   const w = spec?.width ?? 128;
   const h = spec?.height ?? 128;
   const g = scene.make.graphics({}, false);

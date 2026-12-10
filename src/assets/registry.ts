@@ -14,6 +14,24 @@ const URLS = import.meta.glob(
   },
 ) as Record<string, string>;
 
+/** Тексты SVG интерфейса — чтобы панели из Figma растягивались под содержимое (см. stretchUrl). */
+const SVG_RAW = import.meta.glob('/assets/ui/**/*.svg', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+const stretchCache = new Map<string, string | undefined>();
+
+/**
+ * URL SVG, который растягивается без сохранения пропорций (preserveAspectRatio="none"): «рваные» панели из Figma
+ * подстраиваются под ширину текста (подсказка, плашка зоны, кнопки). Нет SVG — обычный URL.
+ */
+export function stretchUrl(id: string): string | undefined {
+  if (stretchCache.has(id)) return stretchCache.get(id);
+  const e = assetEntry(id);
+  const raw = e?.file ? SVG_RAW[`/assets/${e.file}`] : undefined;
+  const svg = raw?.replace(/\spreserveAspectRatio="[^"]*"/, '').replace('<svg', '<svg preserveAspectRatio="none"');
+  const url = svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : assetUrl(id);
+  stretchCache.set(id, url);
+  return url;
+}
+
 export function assetEntry(id: string): AssetEntry | undefined {
   return (MANIFEST as Record<string, AssetEntry>)[id];
 }

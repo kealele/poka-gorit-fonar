@@ -34,7 +34,14 @@ describe('Сохранение', () => {
     );
     const r = loadSave(s, refs);
     expect(r.status).toBe('loaded');
-    expect(r.data).toEqual({ version: SAVE_VERSION, money: 0, upgrades: { hull: 3 }, findings: ['note-1'], orders: [] });
+    expect(r.data).toEqual({
+      version: SAVE_VERSION,
+      money: 0,
+      upgrades: { hull: 3 },
+      findings: ['note-1'],
+      orders: [],
+      hold: { items: [] },
+    });
   });
 
   it('битый JSON или версия из будущего — новый прогресс, копия в .corrupt, игра не падает', () => {
@@ -59,9 +66,29 @@ describe('Сохранение', () => {
     expect(writeSave(broken, newSave())).toBe(false);
   });
 
-  it('формат версии 1 — первый, миграций пока нет; у каждой будущей версии N должна быть миграция из N-1', () => {
-    expect(SAVE_VERSION).toBe(1);
+  it('версия 2 (п. 3): у каждой версии N > 1 есть миграция из N-1', () => {
+    expect(SAVE_VERSION).toBe(2);
     for (let v = 1; v < SAVE_VERSION; v++) expect(MIGRATIONS[v], `нет миграции ${v} → ${v + 1}`).toBeTypeOf('function');
-    expect(Object.keys(MIGRATIONS)).toEqual([]);
+  });
+
+  it('сейв версии 1 поднимается до 2: деньги и находки на месте, трюм пустой', () => {
+    const s = new MemoryStorage();
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 1, money: 300, upgrades: {}, findings: ['note-1'], orders: [] }));
+    const r = loadSave(s, refs);
+    expect(r).toEqual({ status: 'loaded', migratedFrom: 1, data: { ...newSave(), money: 300, findings: ['note-1'] } });
+  });
+
+  it('трюм: рыбы сохраняются, мусор в записях отбрасывается', () => {
+    const s = new MemoryStorage();
+    const items = [
+      { fishId: 'herring', price: 10, x: 2, y: 0, rot: 1 },
+      { fishId: 7, price: 1 },
+      { fishId: 'pike', price: -5, x: 'a', y: 3.7, rot: 9 },
+    ];
+    s.setItem(SAVE_KEY, JSON.stringify({ ...newSave(), hold: { items } }));
+    expect(loadSave(s, refs).data.hold.items).toEqual([
+      { fishId: 'herring', price: 10, x: 2, y: 0, rot: 1 },
+      { fishId: 'pike', price: 0, x: 0, y: 3, rot: 0 },
+    ]);
   });
 });

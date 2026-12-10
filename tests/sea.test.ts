@@ -1,0 +1,391 @@
+import { describe, expect, it } from 'vitest';
+import { CONTENT } from '../src/content';
+import { BALANCE } from '../src/core/balance';
+import { Boat } from '../src/core/boat/boat';
+import { type CatchableFish, planBite, rollFish } from '../src/core/fishing/catch';
+import type { GameEventType } from '../src/core/gameEvents';
+import { fitPath } from '../src/core/gesture/contour';
+import { GameModel } from '../src/core/model/game';
+import { Fight } from '../src/core/reel/fight';
+import { mulberry32 } from '../src/core/util/rng';
+import { dist } from '../src/core/world/geometry';
+import { World } from '../src/core/world/world';
+import { testDeps } from './helpers';
+
+const world = () => new World(BALANCE, CONTENT.zones, CONTENT.findings, CONTENT.places);
+
+/** Модель на настоящем контенте: Мелководье открыто, остальные зоны закрыты (улучшений пока нет). */
+function makeModel(seed = 1) {
+  const m = new GameModel(testDeps(seed), CONTENT, BALANCE);
+  const events: { type: GameEventType; payload: unknown }[] = [];
+  m.events.onAny((type, payload) => events.push({ type, payload }));
+  return { m, events, types: () => events.map((e) => e.type) };
+}
+
+/** Прогнать время небольшими шагами. */
+function run(m: GameModel, ms: number, step = 50): void {
+  for (let t = 0; t < ms; t += step) m.update(step);
+}
+
+/** Идеальный штрих по контуру: точки контура с временем — быстро. */
+function perfectStroke(contour: { x: number; y: number }[], ms = 200) {
+  return contour.map((p, i) => ({ x: p.x, y: p.y, t: (i / (contour.length - 1)) * ms }));
+}
+
+describe('Мир моря', () => {
+  it('остров в центре, причал к югу, зоны — кольца по времени хода (~40 с / ~90 с), за Туманом стена', () => {
+    const w = world();
+    expect(w.island).toMatchObject({ x: 0, y: 0 });
+    expect(w.dock.x).toBe(0);
+    expect(w.dock.y).toBeGreaterThan(w.island.r);
+    expect(w.rings.map((r) => r.zone.id)).toEqual(['shallows', 'big-water', 'fog']);
+    const v = BALANCE.boat.maxSpeed;
+    expect(w.rings[0]?.outer).toBeCloseTo(w.dock.y + BALANCE.world.zoneSeconds[0] * v);
+    expect(w.rings[1]?.outer).toBeCloseTo(w.dock.y + BALANCE.world.zoneSeconds[1] * v);
+    expect(w.edgeRadius).toBeGreaterThan(w.rings[1]?.outer ?? 0);
+    expect(w.zoneAt(w.dock).id).toBe('shallows');
+    expect(w.zoneAt({ x: 0, y: (w.rings[1]?.inner ?? 0) + 10 }).id).toBe('big-water');
+  });
+
+  it('скалы и обломки: одинаковые при каждом запуске, не у причала и не за стеной; в Мелководье реже', () => {
+    const a = world().hazards;
+    const b = world().hazards;
+    expect(a).toEqual(b);
+    expect(a.length).toBeGreaterThan(20);
+    const w = world();
+    for (const h of a) {
+      expect(w.radiusOf(h)).toBeGreaterThanOrEqual(BALANCE.hazards.clearRadius);
+      expect(w.radiusOf(h) + h.r).toBeLessThan(w.edgeRadius);
+    }
+    const density = (zone: string) => {
+      const ring = w.ring(zone)!;
+      const area = Math.PI * (ring.outer ** 2 - ring.inner ** 2);
+      return a.filter((h) => w.zoneAt(h).id === zone).length / area;
+    };
+    expect(density('shallows')).toBeLessThan(density('fog'));
+  });
+
+  it('находки лежат на открытой воде в своих зонах; места именованы', () => {
+    const w = world();
+    expect(w.findings).toHaveLength(CONTENT.findings.length);
+    for (const f of w.findings) {
+      const def = CONTENT.findings.find((d) => d.id === f.id)!;
+      expect(w.isOpenWater(f, 100)).toBe(true);
+      expect(w.zoneAt(f).id).toBe(def.zone);
+    }
+    expect(w.nearestPlace(w.dock)?.id).toBe('dock-waters');
+  });
+
+  it('метры до причала', () => {
+    const w = world();
+    expect(w.metersToDock({ x: w.dock.x, y: w.dock.y + 250 * BALANCE.world.pxPerMeter })).toBeCloseTo(250);
+  });
+});
+
+describe('Лодка', () => {
+  const opts = (w: World) => ({ brake: false, maxRadius: w.edgeRadius, limitKind: 'edge' as const, softBand: 0 });
+
+  it('разгоняется с инерцией, без ввода скользит и тормозит, поворачивает носом по курсу', () => {
+    const w = world();
+    const boat = new Boat(BALANCE);
+    boat.place(0, 3000, Math.PI / 2);
+    boat.step(0.1, { x: 1, y: 0 }, w, opts(w));
+    expect(boat.speed).toBeGreaterThan(0);
+    expect(boat.speed).toBeLessThan(BALANCE.boat.maxSpeed * 0.5);
+    for (let i = 0; i < 60; i++) boat.step(0.05, { x: 1, y: 0 }, w, opts(w));
+    expect(boat.speed).toBeGreaterThan(BALANCE.boat.maxSpeed * 0.9);
+    expect(Math.abs(boat.heading)).toBeLessThan(0.05);
+    const v = boat.speed;
+    boat.step(0.2, { x: 0, y: 0 }, w, opts(w));
+    expect(boat.speed).toBeLessThan(v);
+    expect(boat.speed).toBeGreaterThan(v * 0.5);
+  });
+
+  it('упирается в остров и скалу без урона: выталкивается и скользит вдоль', () => {
+    const w = world();
+    const boat = new Boat(BALANCE);
+    boat.place(0, -(w.island.r + 200), Math.PI / 2);
+    let hit = 0;
+    for (let i = 0; i < 80; i++) {
+      const c = boat.step(0.05, { x: 0.3, y: 1 }, w, opts(w));
+      if (c && c.kind === 'island') hit = Math.max(hit, c.impact);
+    }
+    expect(hit).toBeGreaterThan(0);
+    expect(dist(boat, w.island)).toBeGreaterThanOrEqual(w.island.r + BALANCE.boat.radius - 0.01);
+
+    const rock = w.hazards[0]!;
+    boat.place(rock.x - rock.r - 200, rock.y, 0);
+    for (let i = 0; i < 60; i++) boat.step(0.05, { x: 1, y: 0 }, w, opts(w));
+    expect(dist(boat, rock)).toBeGreaterThanOrEqual(rock.r + BALANCE.boat.radius - 0.01);
+  });
+
+  it('закрытая зона: мягко тормозит у границы и не пересекает её', () => {
+    const w = world();
+    const limit = w.rings[1]!.inner;
+    const boat = new Boat(BALANCE);
+    boat.place(0, limit - 900, Math.PI / 2);
+    for (let i = 0; i < 400; i++)
+      boat.step(0.05, { x: 0, y: 1 }, w, { brake: false, maxRadius: limit, limitKind: 'locked', softBand: BALANCE.world.lockedSoftBand });
+    expect(w.radiusOf(boat)).toBeLessThanOrEqual(limit - BALANCE.boat.radius + 0.01);
+    expect(w.zoneAt(boat).id).toBe('shallows');
+  });
+});
+
+describe('Улов и поклёвка', () => {
+  it('рыба — из зоны заброса; всплеск повышает долю редких', () => {
+    const rng = mulberry32(7);
+    const count = (inSplash: boolean) => {
+      let rare = 0;
+      for (let i = 0; i < 4000; i++) {
+        const f = rollFish(CONTENT.fish, 'shallows', inSplash, rng, BALANCE)!;
+        expect(f.stats.zone).toBe('shallows');
+        if (f.stats.rarity === 'rare' || f.stats.rarity === 'legendary') rare++;
+      }
+      return rare;
+    };
+    expect(count(true)).toBeGreaterThan(count(false) * 1.4);
+    expect(rollFish(CONTENT.fish, 'nowhere', false, rng, BALANCE)).toBeNull();
+  });
+
+  it('во всплеске клюёт всегда и быстрее; в открытой воде дольше и не всегда', () => {
+    const rng = mulberry32(3);
+    let openBites = 0;
+    for (let i = 0; i < 2000; i++) {
+      const s = planBite(true, rng, BALANCE);
+      expect(s.bites).toBe(true);
+      expect(s.delayMs).toBeLessThanOrEqual(BALANCE.bite.splash.delaySec[1] * 1000);
+      const o = planBite(false, rng, BALANCE);
+      expect(o.delayMs).toBeGreaterThanOrEqual(BALANCE.bite.open.delaySec[0] * 1000);
+      if (o.bites) openBites++;
+    }
+    expect(openBites / 2000).toBeCloseTo(BALANCE.bite.open.chance, 1);
+  });
+});
+
+describe('Вываживание', () => {
+  const herring = CONTENT.fish.find((f) => f.id === 'herring') as CatchableFish;
+  const figures = new Map(CONTENT.figures.map((f) => [f.id, f]));
+  const rect = { x: 0, y: 0, width: 600, height: 400 };
+
+  it('точная быстрая фигура — зелёный, урон = урон удочки × результат; HP 0 → поймана', () => {
+    const f = new Fight(herring, figures, mulberry32(1), BALANCE, null);
+    let caught = false;
+    for (let i = 0; i < 20 && !caught; i++) {
+      const contour = fitPath(f.figure.path, rect);
+      const r = f.strike(perfectStroke(contour, f.figure.speed.fastMs), contour, 30);
+      expect(r.grade).toBe('green');
+      expect(r.damage).toBeCloseTo(30 * (r.score.counted ? r.score.result : 0));
+      caught = r.caught;
+    }
+    expect(caught).toBe(true);
+    expect(f.hpFraction).toBe(0);
+  });
+
+  it('ниже порога точности — промах, урона нет, сразу новая фигура', () => {
+    const f = new Fight(herring, figures, mulberry32(2), BALANCE, null);
+    const before = f.figureId;
+    const contour = fitPath(f.figure.path, rect);
+    const far = contour.map((p) => ({ x: p.x + 1000, y: p.y, t: 0 }));
+    const r = f.strike(far, contour, 30);
+    expect(r.grade).toBe('miss');
+    expect(r.damage).toBe(0);
+    expect(f.hp).toBe(f.hpMax);
+    expect(f.figureId).not.toBe(before);
+  });
+
+  it('медленный штрих снижает цвет: красный при результате ниже 65%', () => {
+    const f = new Fight(herring, figures, mulberry32(4), BALANCE, null);
+    const contour = fitPath(f.figure.path, rect);
+    // Чуть мимо контура (точность ~0.85) и очень медленно (×0.7) → результат ~0.6.
+    const off = contour.map((p, i) => ({ x: p.x + 22, y: p.y, t: (i / (contour.length - 1)) * 10_000 }));
+    const r = f.strike(off, contour, 30);
+    expect(r.score.counted).toBe(true);
+    expect(r.grade).toBe('red');
+  });
+
+  it('таймер идёт сразу: время вышло — срыв', () => {
+    const f = new Fight(herring, figures, mulberry32(1), BALANCE, null);
+    expect(f.update(f.totalMs - 1)).toBe(false);
+    expect(f.update(2)).toBe(true);
+  });
+});
+
+describe('Ночь в море', () => {
+  it('старт у причала; возвращение к причалу засчитывается только после отплытия', () => {
+    const { m, types } = makeModel();
+    m.startNight();
+    expect(m.sea.phase).toBe('sail');
+    run(m, 1000);
+    expect(m.sea.phase).toBe('sail');
+    // Отплыть на юг.
+    m.setMove(0, 1);
+    run(m, 4000);
+    expect(types()).toContain('night:departed');
+    // Вернуться.
+    m.setMove(0, -1);
+    run(m, 8000);
+    expect(m.sea.phase).toBe('ended');
+    expect(m.sea.summary?.reason).toBe('returned');
+    expect(types()).toContain('night:ended');
+  });
+
+  it('заброс: далеко нельзя; полёт → приводнение → поклёвка во всплеске → вываживание', () => {
+    const { m, types } = makeModel(5);
+    m.startNight();
+    m.sea.debugTeleport('shallows');
+    const boat = m.sea.boat;
+    expect(m.sea.castAt(boat.x + BALANCE.cast.rangePx + 50, boat.y)).toBe(false);
+    // Положим всплеск прямо перед лодкой, чтобы проверить «во всплеск».
+    run(m, 100);
+    const s = m.sea.splashes.items[0]!;
+    m.sea.boat.place(s.x - 300, s.y, 0);
+    expect(m.sea.castAt(s.x, s.y)).toBe(true);
+    expect(m.sea.phase).toBe('cast');
+    run(m, BALANCE.cast.flightMsBase + 300 * BALANCE.cast.flightMsPerPx + 100);
+    expect(types()).toContain('cast:landed');
+    run(m, BALANCE.bite.splash.delaySec[1] * 1000 + 100);
+    expect(m.sea.phase).toBe('reel');
+    expect(types()).toContain('fish:bite');
+    expect(types()).toContain('reel:figure');
+  });
+
+  it('движение лодки сматывает леску (отмена заброса)', () => {
+    const { m, types } = makeModel();
+    m.startNight();
+    m.sea.debugTeleport('shallows');
+    const b = m.sea.boat;
+    expect(m.sea.castAt(b.x + 300, b.y)).toBe(true);
+    m.setMove(1, 0);
+    m.update(50);
+    expect(m.sea.phase).toBe('sail');
+    expect(types()).toContain('cast:cancelled');
+  });
+
+  it('поймал → окно улова → «Забрать» кладёт в трюм; нет места — рыба в руке, «Отпустить» её', () => {
+    const { m, types } = makeModel();
+    m.startNight();
+    m.sea.debugTeleport('shallows');
+    expect(m.sea.debugBite('sturgeon')).toBe(true);
+    m.sea.debugCatch();
+    expect(m.sea.phase).toBe('loot');
+    expect(m.sea.loot?.fish.fishId).toBe('sturgeon');
+    expect(m.sea.takeLoot()).toBe(true);
+    expect(m.hold.items).toHaveLength(1);
+    expect(m.sea.phase).toBe('sail');
+    // Забить трюм осетрами (2×4) до отказа.
+    for (let i = 0; i < 10; i++) {
+      m.sea.debugBite('sturgeon');
+      m.sea.debugCatch();
+      m.sea.takeLoot();
+      if (m.sea.loot?.stage === 'hand') break;
+    }
+    expect(m.sea.loot?.stage).toBe('hand');
+    expect(m.sea.handFits()).toBe(false);
+    // Выбросить одну рыбу — место появилось.
+    m.hold.remove(m.hold.items[0]!.uid);
+    expect(m.sea.handFits()).toBe(true);
+    expect(m.sea.autoPlaceHand()).toBe(true);
+    expect(m.sea.phase).toBe('sail');
+    expect(types()).toContain('loot:taken');
+  });
+
+  it('удар по рыбе снимает HP событием fish:hit, поимка — fish:caught с ценой', () => {
+    const { m, events } = makeModel();
+    m.startNight();
+    m.sea.debugTeleport('shallows');
+    m.sea.debugBite('herring');
+    const f = m.sea.fight!;
+    for (let i = 0; i < 10 && m.sea.phase === 'reel'; i++) {
+      const contour = fitPath(f.figure.path, { x: 0, y: 0, width: 600, height: 400 });
+      m.sea.submitStroke(perfectStroke(contour, 100), contour);
+    }
+    expect(m.sea.phase).toBe('loot');
+    const hits = events.filter((e) => e.type === 'fish:hit');
+    expect(hits.length).toBeGreaterThan(0);
+    const caught = events.find((e) => e.type === 'fish:caught')?.payload as { price: number };
+    expect(caught.price).toBeGreaterThan(0);
+  });
+
+  it('свет погас: бой прерывается, «шанс успеть»; не успел — щупальца, улов ночи потерян', () => {
+    const { m, types } = makeModel();
+    m.startNight();
+    m.sea.debugTeleport('shallows');
+    m.sea.debugBite('herring');
+    m.sea.debugCatch();
+    m.sea.takeLoot();
+    expect(m.hold.items).toHaveLength(1);
+    m.sea.debugBite('herring');
+    m.lantern.setFraction(0.0001);
+    run(m, 200);
+    expect(types()).toContain('lantern:out');
+    expect(types()).toContain('fish:escaped');
+    expect(m.sea.dark).toBe(true);
+    run(m, BALANCE.lantern.graceSec * 1000 + 200);
+    expect(types()).toContain('darkness:taken');
+    expect(m.sea.summary).toEqual({ reason: 'lost', fishCount: 1, value: expect.any(Number) });
+    expect(m.hold.items).toHaveLength(0);
+  });
+
+  it('свет погас у самого причала — успел: ночь окончена, улов цел', () => {
+    const { m } = makeModel();
+    m.startNight();
+    m.setMove(0, 1);
+    run(m, 4000);
+    m.setMove(0, 0);
+    m.sea.debugBite('herring');
+    m.sea.debugCatch();
+    m.sea.takeLoot();
+    m.lantern.setFraction(0.0001);
+    m.setMove(0, -1);
+    run(m, BALANCE.lantern.graceSec * 1000);
+    expect(m.sea.summary?.reason).toBe('returned');
+    expect(m.hold.items).toHaveLength(1);
+  });
+
+  it('трюм сохраняется между запусками (до продажи в деревне)', () => {
+    const deps = testDeps(9);
+    const m = new GameModel(deps, CONTENT, BALANCE);
+    m.startNight();
+    m.sea.debugBite('pike');
+    m.sea.debugCatch();
+    m.sea.takeLoot();
+    const again = new GameModel(deps, CONTENT, BALANCE);
+    expect(again.hold.items.map((i) => i.fishId)).toEqual(['pike']);
+  });
+
+  it('находка: подплыл — подобрал, попала в коллекцию один раз', () => {
+    const { m, events } = makeModel();
+    m.startNight();
+    const f = m.world.findings[0]!;
+    m.debugUnlockAll = true;
+    m.sea.boat.place(f.x - 400, f.y, 0);
+    m.setMove(1, 0);
+    run(m, 3000);
+    expect(m.hasFinding(f.id)).toBe(true);
+    expect(events.filter((e) => e.type === 'finding:picked')).toHaveLength(1);
+  });
+
+  it('закрытая зона: событие подсказки один раз за подход', () => {
+    const { m, events } = makeModel();
+    m.startNight();
+    const limit = m.world.rings[1]!.inner;
+    m.sea.boat.place(0, limit - 700, Math.PI / 2);
+    m.sea.departed = true;
+    m.setMove(0, 1);
+    run(m, 10_000);
+    expect(events.filter((e) => e.type === 'zone:blocked')).toEqual([{ type: 'zone:blocked', payload: { zoneId: 'big-water' } }]);
+    expect(m.world.zoneAt(m.sea.boat).id).toBe('shallows');
+  });
+
+  it('всплески появляются вокруг лодки в открытых зонах и исчезают со временем', () => {
+    const { m } = makeModel(3);
+    m.startNight();
+    m.sea.debugTeleport('shallows');
+    run(m, 3000);
+    const items = m.sea.splashes.items;
+    expect(items.length).toBeGreaterThan(2);
+    for (const s of items) expect(m.isZoneUnlocked(s.zoneId)).toBe(true);
+    run(m, BALANCE.splashes.lifetimeSec[1] * 1000 + 500, 250);
+    expect(m.sea.splashes.items.every((s) => !items.some((o) => o.id === s.id))).toBe(true);
+  });
+});

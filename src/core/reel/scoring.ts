@@ -47,6 +47,20 @@ export type StrokeScore =
   | { counted: false; accuracy: number; elapsedMs: number }
   | { counted: true; accuracy: number; elapsedMs: number; speed: number; multiplier: number; result: number };
 
+/** Пороги цвета штриха по результату (решение автора 2026-12-09: зелёный ≥ 85%, жёлтый 65–85%, красный ниже). */
+export interface GradeThresholds {
+  green: number;
+  yellow: number;
+}
+
+/** Цвет штриха: промах ниже порога точности, иначе по результату. */
+export function gradeOf(score: StrokeScore, t: GradeThresholds): StrokeGrade {
+  if (!score.counted) return 'miss';
+  if (score.result >= t.green) return 'green';
+  if (score.result >= t.yellow) return 'yellow';
+  return 'red';
+}
+
 /** Итог штриха: не засчитан (ниже порога) или результат 0..1 (не выше точности). */
 export function scoreStroke(accuracy: number, elapsedMs: number, scale: SpeedScale, cfg: StrokeScoringConfig): StrokeScore {
   const acc = clamp(accuracy, 0, 1);

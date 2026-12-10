@@ -23,6 +23,7 @@ export function validateContent(c: GameContent): string[] {
   const upgrades = ids('upgrades', c.upgrades);
   const findings = ids('findings', c.findings);
   ids('orders', c.orders);
+  ids('places', c.places);
 
   const nums = new Set<number>();
   for (const f of c.fish) {
@@ -51,6 +52,10 @@ export function validateContent(c: GameContent): string[] {
         if (e.type === 'holdShape') errors.push(...shapeErrors(`upgrade ${u.id}: holdShape`, e.shape));
       }
     }
+  }
+  for (const p of c.places) {
+    if (!p.name) errors.push(`place ${p.id}: нет названия`);
+    if (!(p.radiusSec >= 0)) errors.push(`place ${p.id}: radiusSec ≥ 0`);
   }
   for (const f of c.findings) if (f.zone && !zones.has(f.zone)) errors.push(`finding ${f.id}: неизвестная зона «${f.zone}»`);
   for (const o of c.orders) {

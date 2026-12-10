@@ -14,12 +14,14 @@ export class CursorHint {
     );
   }
 
-  set(pos: { x: number; y: number } | null): void {
+  /** pos — CSS-пиксели окна; dim — заброс сюда сейчас невозможен (далеко, суша): подсказка тускнеет. */
+  set(pos: { x: number; y: number } | null, dim = false): void {
     if (!pos) {
       this.el.classList.remove('is-visible');
       return;
     }
     this.el.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
     this.el.classList.add('is-visible');
+    this.el.classList.toggle('is-dim', dim);
   }
 }

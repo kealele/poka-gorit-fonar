@@ -1,4 +1,4 @@
-import { assetUrl } from '../../assets/registry';
+import { stretchUrl } from '../../assets/registry';
 import { h } from '../dom';
 
 /**
@@ -9,8 +9,8 @@ import { h } from '../dom';
 export type PanelSkin = 'small' | 'money' | 'circle' | 'big' | 'hint' | 'zone' | 'cursor';
 
 export function panel(skin: PanelSkin, className = '', ...children: (Node | string)[]): HTMLDivElement {
-  const back = assetUrl(`ui.panel.${skin}.back`);
-  const front = assetUrl(`ui.panel.${skin}.front`);
+  const back = stretchUrl(`ui.panel.${skin}.back`);
+  const front = stretchUrl(`ui.panel.${skin}.front`);
   const el = h(
     `div.panel.panel--${skin}`,
     {},

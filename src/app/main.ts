@@ -63,7 +63,18 @@ async function main(): Promise<void> {
   // Оверлей — в body, а не в #ui: у #ui свой слой (z-index), из него не перекрыть экран загрузки.
   document.body.append(rotateOverlay());
 
-  const game = createGame(gameRoot, { model, controls, anim, ui: { cursorHint: (p) => hud.cursorHint.set(p) } });
+  const game = createGame(gameRoot, {
+    model,
+    controls,
+    anim,
+    ui: {
+      cursorHint: (p, dim) => hud.cursorHint.set(p, dim),
+      dockMarker: (x, y, m) => hud.dockPointer.update(x, y, m),
+      isBlocking: () => hud.isBlocking(),
+    },
+  });
+
+  hud.onTap = (x, y) => game.events.emit('ui:tap', x, y);
 
   let timeScale = 1;
   const director = () => game.registry.get('director') as AnimationDirector | undefined;
@@ -90,6 +101,8 @@ async function main(): Promise<void> {
 
   // Время модели идёт от игрового цикла (на скрытой вкладке Phaser сам останавливает цикл).
   game.events.on(Phaser.Core.Events.PRE_STEP, (_time: number, delta: number) => {
+    const move = controls.moveVector();
+    model.setMove(move.x, move.y);
     model.update(delta * timeScale);
     hud.update();
     debug?.update();

@@ -10,25 +10,39 @@ import { MoneyCounter } from '../components/moneyCounter';
 import { panel } from '../components/panel';
 import { VirtualStick } from '../components/virtualStick';
 import { h } from '../dom';
+import { HoldPanel } from './holdPanel';
+import { DockPointer, FindingWindow, LootWindow, NightSummary, QuestsPanel } from './seaWindows';
 
-/** Режим HUD: в море — всё; на вываживании — только деньги и подсказка (Figma); скрыт — для заставок. */
-export type HudMode = 'sea' | 'reel' | 'hidden';
+/** Режим HUD: в море — всё; вываживание — только деньги и подсказка (Figma); улов — деньги и трюм; скрыт — заставки. */
+export type HudMode = 'sea' | 'reel' | 'loot' | 'hidden';
 
 /**
- * HUD моря по макету «Общий» (game-concept.md, раздел 12): зона слева вверху, полоса фонаря по центру,
- * деньги справа вверху, «Причал» (G) и «Квесты» (Q) слева внизу, сумка-трюм (B) справа внизу.
- * Только показывает состояние модели и передаёт нажатия в Controls; правил не содержит.
+ * HUD моря по макетам «Общий», «Вываживание», «Награда» (game-concept.md, разделы 5–8, 12): зона и место слева вверху,
+ * полоса фонаря, деньги, «Причал» (G) с указателем, «Квесты» (Q) с поручениями, сумка-трюм (B), окно улова,
+ * итоги ночи, находки, подсказки внизу. Только показывает модель и передаёт нажатия; правил не содержит.
  */
 export class Hud {
   readonly el: HTMLElement;
   readonly hint = new Hint();
   readonly cursorHint = new CursorHint(TEXTS.hints.cast);
+  readonly dockPointer = new DockPointer();
+  readonly holdPanel: HoldPanel;
+  readonly loot: LootWindow;
+  readonly summary: NightSummary;
+  readonly finding: FindingWindow;
+  readonly quests: QuestsPanel;
   private readonly lantern = new LanternBar();
   private readonly money: MoneyCounter;
   private readonly zoneTitle = h('div.zone__title', {}, TEXTS.hud.zoneTitle);
   private readonly zoneName = h('div.zone__name', {}, TEXTS.hud.zoneSubtitle);
   private readonly buttons: Record<'dock' | 'quests' | 'hold', HTMLButtonElement>;
   private readonly offs: (() => void)[] = [];
+  private hintTimer = 0;
+  private placeId = '';
+  private dockOn = false;
+  private questsOn = false;
+  /** Тап по воде через зону стика (телефон) — заброс; подключает main.ts. */
+  onTap: (clientX: number, clientY: number) => void = () => {};
 
   constructor(
     private readonly model: GameModel,
@@ -62,7 +76,18 @@ export class Hud {
         onPress: press('hold'),
       }),
     };
-    const stick = new VirtualStick((x, y) => controls.setStick(x, y));
+    this.holdPanel = new HoldPanel(model, (open) => {
+      this.buttons.hold.classList.toggle('is-active', open);
+      this.el.classList.toggle('is-hold-open', open);
+    });
+    this.loot = new LootWindow(model);
+    this.summary = new NightSummary(model);
+    this.finding = new FindingWindow(model);
+    this.quests = new QuestsPanel(model);
+    const stick = new VirtualStick(
+      (x, y) => controls.setStick(x, y),
+      (x, y) => this.onTap(x, y),
+    );
     this.el = h(
       'div.hud',
       {},
@@ -71,36 +96,134 @@ export class Hud {
       h('div.hud__money', {}, this.money.el),
       this.buttons.dock,
       this.buttons.quests,
-      this.buttons.hold,
+      this.quests.el,
+      this.dockPointer.el,
       h('div.hud__stick', {}, stick.el),
+      this.buttons.hold,
+      this.holdPanel.el,
+      this.loot.el,
+      this.finding.el,
+      this.summary.el,
       this.hint.el,
       this.cursorHint.el,
     );
+    const ev = model.events;
     this.offs.push(
-      model.events.on('money:changed', (e) => this.money.set(e.money)),
-      // В каркасе кнопки только переключают подсветку; что они делают — п. 3 (указатель на причал, квесты, трюм).
-      controls.events.on('action', ({ action }) => {
-        if (action === 'dock' || action === 'quests' || action === 'hold') this.buttons[action].classList.toggle('is-active');
+      ev.on('money:changed', (e) => this.money.set(e.money)),
+      controls.events.on('action', ({ action }) => this.onAction(action)),
+      ev.on('zone:entered', () => this.syncZone(true)),
+      ev.on('zone:blocked', (e) => this.flash(TEXTS.hints.zoneBlocked[e.zoneId] ?? TEXTS.hints.zoneBlockedDefault, 3200)),
+      ev.on('lantern:out', () => this.hint.show(TEXTS.hints.dark)),
+      ev.on('night:ended', () => {
+        this.hint.hide();
+        this.setMode('hidden');
       }),
+      ev.on('night:started', () => {
+        this.hint.hide();
+        this.setMode('sea');
+        this.syncZone(false);
+      }),
+      ev.on('fish:bite', () => this.setMode('reel')),
+      ev.on('reel:figure', () => this.hint.show(TEXTS.hints.reel, 'ui.icon.mouse-lmb')),
+      ev.on('fish:escaped', () => {
+        this.setMode('sea');
+        this.flash(TEXTS.hints.escaped, 2200);
+      }),
+      ev.on('fish:caught', () => {
+        this.hint.hide();
+        this.setMode('loot');
+      }),
+      ev.on('loot:taken', (e) => {
+        if (e.placed) this.setMode('sea');
+        else this.hint.show(TEXTS.hints.noRoom);
+      }),
+      ev.on('hold:placed', () => {
+        if (this.model.sea.phase === 'sail') {
+          this.setMode('sea');
+          this.hint.hide();
+        }
+      }),
+      ev.on('loot:released', () => {
+        this.setMode('sea');
+        this.hint.hide();
+      }),
+      ev.on('cast:empty', () => this.flash(TEXTS.hints.castEmpty, 2600)),
     );
     this.setMode('sea');
+    this.syncZone(false);
   }
 
-  /** Вызывать каждый кадр: читает непрерывные значения модели (свет фонаря). */
+  private onAction(action: Action): void {
+    if (action === 'dock') {
+      this.dockOn = !this.dockOn;
+      this.buttons.dock.classList.toggle('is-active', this.dockOn);
+      this.dockPointer.setEnabled(this.dockOn);
+    } else if (action === 'quests') {
+      this.questsOn = !this.questsOn;
+      this.buttons.quests.classList.toggle('is-active', this.questsOn);
+      this.quests.setOpen(this.questsOn);
+    } else if (action === 'hold') {
+      // Во время вываживания трюм не открывается (решение автора 2026-12-09).
+      if (this.model.sea.phase === 'reel') return;
+      this.holdPanel.toggle();
+    }
+  }
+
+  /** Окна поверх моря, при которых клик по воде — не заброс. */
+  isBlocking(): boolean {
+    return (
+      this.holdPanel.isOpen ||
+      this.loot.el.classList.contains('is-open') ||
+      this.summary.el.classList.contains('is-open') ||
+      this.finding.el.classList.contains('is-open')
+    );
+  }
+
+  /** Плашка зоны: зона + ближайшее место. pulse — подсветить при смене. */
+  private syncZone(pulse: boolean): void {
+    const sea = this.model.sea;
+    const zone = this.model.content.zones.find((z) => z.id === sea.zoneId);
+    if (zone) this.zoneTitle.textContent = zone.name;
+    this.syncPlace();
+    if (pulse) {
+      const el = this.zoneTitle.closest('.hud__zone');
+      el?.classList.remove('is-pulse');
+      void (el as HTMLElement | null)?.offsetWidth;
+      el?.classList.add('is-pulse');
+    }
+  }
+
+  private syncPlace(): void {
+    const place = this.model.world.nearestPlace(this.model.sea.boat);
+    if (place && place.id !== this.placeId) {
+      this.placeId = place.id;
+      this.zoneName.textContent = place.name;
+    }
+  }
+
+  /** Короткая подсказка внизу, которая сама прячется. */
+  private flash(text: string, ms: number): void {
+    window.clearTimeout(this.hintTimer);
+    this.hint.show(text);
+    this.hintTimer = window.setTimeout(() => {
+      if (this.model.sea.phase === 'sail' && !this.model.sea.dark) this.hint.hide();
+    }, ms);
+  }
+
+  /** Вызывать каждый кадр: читает непрерывные значения модели (свет фонаря, место). */
   update(): void {
     this.lantern.set(this.model.lantern.fraction, this.model.lantern.lit);
+    this.syncPlace();
   }
 
   setMode(mode: HudMode): void {
     this.el.dataset.mode = mode;
   }
 
-  setZone(name: string): void {
-    this.zoneName.textContent = name;
-  }
-
   destroy(): void {
     for (const off of this.offs) off();
+    this.holdPanel.destroy();
+    this.loot.destroy();
     this.el.remove();
   }
 }

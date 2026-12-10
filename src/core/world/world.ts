@@ -1,0 +1,267 @@
+import type { Balance } from '../balance';
+import type { FindingDef, PlaceDef, ZoneDef } from '../content/types';
+import { type Circle, dist, hash01, type Vec } from './geometry';
+
+/**
+ * Мир моря (game-concept.md, 5.1–5.6): остров в центре (0, 0), причал к югу, зоны — кольца вокруг острова
+ * (решение автора 2026-12-09), за Туманом — стена тумана. Скалы и обломки расставляются детерминированно
+ * (одинаково на всех устройствах и при каждом запуске). Без Phaser: сцена только рисует то, что здесь описано.
+ */
+
+export type HazardKind = 'rock' | 'wreck';
+
+export interface Hazard extends Circle {
+  id: string;
+  kind: HazardKind;
+  /** Вариант картинки 0..N (выбирается сценой по числу вариантов в реестре). */
+  variant: number;
+  /** Поворот картинки, рад (чтобы одинаковые скалы не выглядели копиями). */
+  angle: number;
+}
+
+export interface WorldFinding extends Vec {
+  id: string;
+}
+
+export interface WorldPlace extends Vec {
+  id: string;
+  name: string;
+}
+
+export interface ZoneRing {
+  zone: ZoneDef;
+  /** Внутренний и внешний радиус кольца (от центра острова), px. */
+  inner: number;
+  outer: number;
+}
+
+/** Результат столкновения лодки за шаг. */
+export interface Contact {
+  /** Нормаль от препятствия к лодке. */
+  nx: number;
+  ny: number;
+  /** Скорость лодки вдоль нормали до удара (> 0 — врезалась). */
+  impact: number;
+  kind: 'island' | 'dock' | 'hazard' | 'edge' | 'locked';
+  hazardId?: string;
+}
+
+export class World {
+  readonly island: Circle;
+  readonly dock: Vec;
+  readonly rings: readonly ZoneRing[];
+  /** Стена тумана: дальше этого радиуса плыть нельзя. */
+  readonly edgeRadius: number;
+  readonly hazards: readonly Hazard[];
+  readonly findings: readonly WorldFinding[];
+  readonly places: readonly WorldPlace[];
+  private readonly hazardGrid = new Map<string, Hazard[]>();
+
+  constructor(
+    private readonly b: Balance,
+    zones: readonly ZoneDef[],
+    findings: readonly FindingDef[] = [],
+    places: readonly PlaceDef[] = [],
+  ) {
+    const w = b.world;
+    this.island = { x: 0, y: 0, r: w.islandRadius };
+    this.dock = { x: 0, y: w.islandRadius + w.dockOffset };
+    const start = this.dock.y;
+    const speed = b.boat.maxSpeed;
+    const ordered = [...zones].sort((a, z) => a.order - z.order);
+    const bounds = [start + w.zoneSeconds[0] * speed, start + w.zoneSeconds[1] * speed];
+    const outerOf = (i: number): number => bounds[i] ?? (bounds[bounds.length - 1] ?? start) + w.fogWidthSec * speed;
+    this.rings = ordered.map((zone, i) => ({ zone, inner: i === 0 ? 0 : outerOf(i - 1), outer: outerOf(i) }));
+    this.edgeRadius = this.rings[this.rings.length - 1]?.outer ?? start;
+    this.hazards = this.generateHazards();
+    for (const h of this.hazards) {
+      const k = this.cellKey(h.x, h.y);
+      const list = this.hazardGrid.get(k) ?? [];
+      list.push(h);
+      this.hazardGrid.set(k, list);
+    }
+    this.findings = findings.map((f, i) => ({ id: f.id, ...this.findingSpot(f, i) }));
+    this.places = places.map((p) => ({ id: p.id, name: p.name, ...this.polar(p.angleDeg, p.radiusSec) }));
+  }
+
+  // ---------- Зоны ----------
+
+  /** Расстояние от центра острова. */
+  radiusOf(p: Vec): number {
+    return Math.hypot(p.x - this.island.x, p.y - this.island.y);
+  }
+
+  ringAt(p: Vec): ZoneRing {
+    const r = this.radiusOf(p);
+    return this.rings.find((ring) => r < ring.outer) ?? (this.rings[this.rings.length - 1] as ZoneRing);
+  }
+
+  zoneAt(p: Vec): ZoneDef {
+    return this.ringAt(p).zone;
+  }
+
+  ring(zoneId: string): ZoneRing | undefined {
+    return this.rings.find((r) => r.zone.id === zoneId);
+  }
+
+  /** Ближайшее именованное место (вторая строка плашки зоны). */
+  nearestPlace(p: Vec): WorldPlace | undefined {
+    let best: WorldPlace | undefined;
+    let bestD = Number.POSITIVE_INFINITY;
+    for (const pl of this.places) {
+      const d = dist(p, pl);
+      if (d < bestD) {
+        best = pl;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  // ---------- Причал ----------
+
+  distanceToDock(p: Vec): number {
+    return dist(p, this.dock);
+  }
+
+  /** Метры до причала (указатель «Причал 250м»). */
+  metersToDock(p: Vec): number {
+    return this.distanceToDock(p) / this.b.world.pxPerMeter;
+  }
+
+  /** Стартовая точка лодки — у причала, носом от острова. */
+  startPose(): { x: number; y: number; heading: number } {
+    return { x: this.dock.x, y: this.dock.y + this.b.world.dockCollisionRadius + this.b.boat.radius + 40, heading: Math.PI / 2 };
+  }
+
+  // ---------- Препятствия ----------
+
+  /** Препятствия рядом с точкой (по сетке — дёшево при любом размере мира). */
+  hazardsNear(p: Vec, radius: number): Hazard[] {
+    const cell = this.b.hazards.cell;
+    const out: Hazard[] = [];
+    const span = Math.ceil(radius / cell) + 1;
+    const cx = Math.floor(p.x / cell);
+    const cy = Math.floor(p.y / cell);
+    for (let y = cy - span; y <= cy + span; y++)
+      for (let x = cx - span; x <= cx + span; x++) for (const h of this.hazardGrid.get(`${x},${y}`) ?? []) out.push(h);
+    return out;
+  }
+
+  /** Свободна ли точка (для всплесков и находок): не на острове, не в скале, не за стеной. */
+  isOpenWater(p: Vec, margin = 0): boolean {
+    if (dist(p, this.island) < this.island.r + margin) return false;
+    if (this.radiusOf(p) > this.edgeRadius - margin) return false;
+    return !this.hazardsNear(p, margin + 200).some((h) => dist(p, h) < h.r + margin);
+  }
+
+  /**
+   * Вытолкнуть круг (лодку) из препятствий. pos меняется на месте. maxRadius — граница, дальше которой нельзя
+   * (стена тумана или закрытая зона). Возвращает самый сильный контакт за шаг (для анимации упора).
+   */
+  resolve(pos: Vec, vel: Vec, radius: number, maxRadius: number, limitKind: 'edge' | 'locked'): Contact | null {
+    let best: Contact | null = null;
+    const keep = (c: Contact) => {
+      if (!best || c.impact > best.impact) best = c;
+    };
+    // Остров — круг, лодка снаружи.
+    pushOut(pos, vel, this.island, radius, (c) => keep({ ...c, kind: 'island' }));
+    pushOut(pos, vel, { ...this.dock, r: this.b.world.dockCollisionRadius }, radius, (c) => keep({ ...c, kind: 'dock' }));
+    for (const h of this.hazardsNear(pos, radius + 200))
+      pushOut(pos, vel, h, radius, (c) => keep({ ...c, kind: 'hazard', hazardId: h.id }));
+    // Внешняя граница — лодка внутри круга.
+    const r = this.radiusOf(pos);
+    const limit = maxRadius - radius;
+    if (r > limit && r > 0) {
+      const nx = -(pos.x - this.island.x) / r;
+      const ny = -(pos.y - this.island.y) / r;
+      const impact = -(vel.x * nx + vel.y * ny);
+      pos.x = this.island.x - nx * limit;
+      pos.y = this.island.y - ny * limit;
+      if (impact > 0) {
+        vel.x += impact * nx;
+        vel.y += impact * ny;
+      }
+      keep({ nx, ny, impact: Math.max(0, impact), kind: limitKind });
+    }
+    return best;
+  }
+
+  // ---------- Генерация ----------
+
+  private cellKey(x: number, y: number): string {
+    const c = this.b.hazards.cell;
+    return `${Math.floor(x / c)},${Math.floor(y / c)}`;
+  }
+
+  private generateHazards(): Hazard[] {
+    const hz = this.b.hazards;
+    const out: Hazard[] = [];
+    const n = Math.ceil(this.edgeRadius / hz.cell);
+    for (let gy = -n; gy <= n; gy++) {
+      for (let gx = -n; gx <= n; gx++) {
+        const x = (gx + 0.15 + hash01(gx, gy, hz.seed) * 0.7) * hz.cell;
+        const y = (gy + 0.15 + hash01(gx, gy, hz.seed + 1) * 0.7) * hz.cell;
+        const p = { x, y };
+        const r0 = this.radiusOf(p);
+        if (r0 < hz.clearRadius || dist(p, this.dock) < hz.clearRadius) continue;
+        const ringIndex = this.rings.indexOf(this.ringAt(p));
+        const chance = hz.chanceByZone[Math.min(ringIndex, hz.chanceByZone.length - 1)] ?? 0;
+        if (hash01(gx, gy, hz.seed + 2) >= chance) continue;
+        const kind: HazardKind = hash01(gx, gy, hz.seed + 3) < hz.wreckShare ? 'wreck' : 'rock';
+        const [lo, hi] = kind === 'rock' ? hz.rockRadius : hz.wreckRadius;
+        const r = lo + (hi - lo) * hash01(gx, gy, hz.seed + 4);
+        if (r0 + r > this.edgeRadius - 150) continue;
+        out.push({
+          id: `h${gx}_${gy}`,
+          kind,
+          x,
+          y,
+          r,
+          variant: Math.floor(hash01(gx, gy, hz.seed + 5) * 1000),
+          angle: hash01(gx, gy, hz.seed + 6) * Math.PI * 2,
+        });
+      }
+    }
+    return out;
+  }
+
+  /** Точка по полярным координатам: угол (0° — восток, по часовой на экране) и удалённость в секундах хода от причала. */
+  private polar(angleDeg: number, radiusSec: number): Vec {
+    const r = this.dock.y + radiusSec * this.b.boat.maxSpeed;
+    const a = (angleDeg * Math.PI) / 180;
+    return { x: this.island.x + Math.cos(a) * r, y: this.island.y + Math.sin(a) * r };
+  }
+
+  /** Место находки: в её зоне (или в первой), по хешу от номера; сдвигается, пока не окажется на открытой воде. */
+  private findingSpot(f: FindingDef, i: number): Vec {
+    const ring = (f.zone && this.ring(f.zone)) || this.rings[0];
+    if (!ring) return { ...this.dock };
+    const inner = Math.max(ring.inner, this.island.r + 900);
+    for (let attempt = 0; attempt < 32; attempt++) {
+      const a = hash01(i, attempt, 77) * Math.PI * 2;
+      const r = inner + (ring.outer - inner) * (0.2 + 0.6 * hash01(i, attempt, 78));
+      const p = { x: this.island.x + Math.cos(a) * r, y: this.island.y + Math.sin(a) * r };
+      if (this.isOpenWater(p, 160)) return p;
+    }
+    return { x: this.island.x, y: this.island.y + inner };
+  }
+}
+
+function pushOut(pos: Vec, vel: Vec, c: Circle, radius: number, onHit: (c: Omit<Contact, 'kind'>) => void): void {
+  const dx = pos.x - c.x;
+  const dy = pos.y - c.y;
+  const d = Math.hypot(dx, dy);
+  const min = c.r + radius;
+  if (d >= min) return;
+  const nx = d > 1e-6 ? dx / d : 0;
+  const ny = d > 1e-6 ? dy / d : 1;
+  pos.x = c.x + nx * min;
+  pos.y = c.y + ny * min;
+  const impact = -(vel.x * nx + vel.y * ny);
+  if (impact > 0) {
+    vel.x += impact * nx;
+    vel.y += impact * ny;
+  }
+  onHit({ nx, ny, impact: Math.max(0, impact) });
+}

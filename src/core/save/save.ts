@@ -9,7 +9,7 @@ import type { KeyValueStorage } from '../deps';
  *  3. Обновить sanitize() и тесты (tests/save.test.ts).
  * Битый или чужой сейв не роняет игру: копия кладётся в `${key}.corrupt`, игра начинается с нового прогресса.
  */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const SAVE_KEY = 'poka-gorit-fonar.save';
 
 export interface SaveData {
@@ -21,6 +21,21 @@ export interface SaveData {
   findings: string[];
   /** Взятые поручения, ID (п. 4). */
   orders: string[];
+  /** Улов в трюме: лежит до продажи в деревне (решение автора 2026-12-09), теряется, если погиб во тьме. v2. */
+  hold: SavedHold;
+}
+
+/** Рыба в трюме в сохранении (то же, что HoldItem без uid). Проверяется ещё раз при загрузке в Hold. */
+export interface SavedHoldItem {
+  fishId: string;
+  price: number;
+  x: number;
+  y: number;
+  rot: 0 | 1 | 2 | 3;
+}
+
+export interface SavedHold {
+  items: SavedHoldItem[];
 }
 
 /** Что сейв знает о контенте — чтобы отбросить ID, которых больше нет. */
@@ -31,12 +46,15 @@ export interface SaveContentRefs {
 }
 
 export function newSave(): SaveData {
-  return { version: SAVE_VERSION, money: 0, upgrades: {}, findings: [], orders: [] };
+  return { version: SAVE_VERSION, money: 0, upgrades: {}, findings: [], orders: [], hold: { items: [] } };
 }
 
 /** Миграции: ключ — версия, ИЗ которой поднимаем. Пример будущей: 1: (s) => ({ ...s, version: 2, settings: {} }). */
 type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
-export const MIGRATIONS: Record<number, Migration> = {};
+export const MIGRATIONS: Record<number, Migration> = {
+  /** v1 → v2 (п. 3, 2026-12-09): добавлен трюм. */
+  1: (s) => ({ ...s, version: 2, hold: { items: [] } }),
+};
 
 export type LoadResult =
   | { status: 'new'; data: SaveData }
@@ -102,5 +120,27 @@ export function sanitize(obj: Record<string, unknown>, refs: SaveContentRefs): S
     upgrades,
     findings: ids(obj.findings, refs.hasFinding),
     orders: ids(obj.orders, refs.hasOrder),
+    hold: { items: holdItems(obj.hold) },
   };
+}
+
+function holdItems(v: unknown): SavedHoldItem[] {
+  const items = v && typeof v === 'object' ? (v as { items?: unknown }).items : undefined;
+  if (!Array.isArray(items)) return [];
+  const out: SavedHoldItem[] = [];
+  for (const it of items) {
+    if (!it || typeof it !== 'object') continue;
+    const o = it as Record<string, unknown>;
+    if (typeof o.fishId !== 'string') continue;
+    const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.trunc(x) : 0);
+    const rot = num(o.rot);
+    out.push({
+      fishId: o.fishId,
+      price: Math.max(0, num(o.price)),
+      x: num(o.x),
+      y: num(o.y),
+      rot: (rot >= 0 && rot <= 3 ? rot : 0) as SavedHoldItem['rot'],
+    });
+  }
+  return out;
 }

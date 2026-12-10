@@ -255,14 +255,14 @@ export class Hold {
    * Восстановить из сохранения. Рыбы неизвестных видов пропускаются; не встающие на своё место —
    * кладутся в свободное. Возвращает рыб, которые не поместились совсем.
    */
-  load(state: Partial<HoldState> | null | undefined): CaughtFish[] {
+  load(state: { items?: readonly (CaughtFish & Partial<Placement>)[] } | null | undefined): CaughtFish[] {
     const src = state?.items ?? [];
     this.list = [];
     const lost: CaughtFish[] = [];
     for (const raw of src) {
       if (!raw || typeof raw.fishId !== 'string' || !this.shapes(raw.fishId)) continue;
       const fish: CaughtFish = { fishId: raw.fishId, price: Number(raw.price) || 0 };
-      const rot = ([0, 1, 2, 3] as const).includes(raw.rot) ? raw.rot : 0;
+      const rot: Rotation = raw.rot !== undefined && ([0, 1, 2, 3] as const).includes(raw.rot) ? raw.rot : 0;
       const at = { x: Math.trunc(Number(raw.x)), y: Math.trunc(Number(raw.y)), rot };
       const placed =
         (Number.isFinite(at.x) && Number.isFinite(at.y) && this.canPlace(fish.fishId, at) && this.addSilent(fish, at)) ||

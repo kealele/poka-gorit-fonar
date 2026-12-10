@@ -4,6 +4,7 @@ import { FINDINGS } from './findings';
 import { FISH } from './fish';
 import { HOLDS } from './holds';
 import { ORDERS } from './orders';
+import { PLACES } from './places';
 import { UPGRADES } from './upgrades';
 import { ZONES } from './zones';
 
@@ -15,6 +16,7 @@ export const CONTENT: GameContent = {
   upgrades: UPGRADES,
   findings: FINDINGS,
   orders: ORDERS,
+  places: PLACES,
   holds: HOLDS,
 };
 

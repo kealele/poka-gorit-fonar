@@ -50,7 +50,7 @@ describe('Модель игры', () => {
     m.events.onAny((t) => events.push(String(t)));
     m.startNight();
     for (let t = 0; t < BALANCE.lantern.durationSec * 1000; t += 100) m.update(100);
-    expect(events).toEqual(['night:started', 'lantern:out']);
+    expect(events.filter((e) => e.startsWith('night:') || e.startsWith('lantern:'))).toEqual(['night:started', 'lantern:out']);
     expect(m.lantern.lit).toBe(false);
   });
 
@@ -68,7 +68,7 @@ describe('Модель игры', () => {
     m.resume('orientation');
     m.update(100);
     expect(m.lantern.fraction).toBeLessThan(1);
-    expect(events).toEqual(['night:started', 'game:paused', 'game:resumed']);
+    expect(events.filter((e) => !e.startsWith('splash:'))).toEqual(['night:started', 'game:paused', 'game:resumed']);
   });
 
   it('длинный кадр (зависание) не «перескакивает» больше MAX_STEP_MS', () => {

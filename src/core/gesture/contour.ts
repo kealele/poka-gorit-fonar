@@ -27,7 +27,17 @@ export interface ContourMatch {
   coverage: number;
   /** Размер фигуры, px (большая сторона контура). */
   sizePx: number;
+  /** Штраф за размер (доля размера фигуры, прибавлен к deviation): штрих заметно меньше или больше контура. */
+  sizePenalty: number;
 }
+
+/**
+ * Размер важен (game-concept, раздел 7). У сложных фигур (звезда, спираль, восьмёрка) уменьшенная копия почти целиком
+ * ложится на линии контура, и одно расстояние её не отличает — поэтому отдельный штраф за разницу размеров
+ * (по диагонали рамки). В допуске ±30% штрафа нет, так что обычная обводка не меняется.
+ */
+export const SIZE_TOLERANCE = 1.3;
+export const SIZE_PENALTY_K = 0.35;
 
 /**
  * Симметричное среднее расстояние (chamfer) между штрихом и контуром, нормированное на размер фигуры.
@@ -39,13 +49,17 @@ export interface ContourMatch {
 export function contourAccuracy(stroke: readonly Point[], contour: readonly Point[], zeroDeviation: number, samples = 64): ContourMatch {
   const b = boundingBox(contour);
   const sizePx = Math.max(b.width, b.height) || 1;
-  if (stroke.length < 2 || contour.length < 2) return { accuracy: 0, deviation: Infinity, onContour: Infinity, coverage: Infinity, sizePx };
+  if (stroke.length < 2 || contour.length < 2)
+    return { accuracy: 0, deviation: Infinity, onContour: Infinity, coverage: Infinity, sizePx, sizePenalty: 0 };
   const s = resample(stroke, samples);
   const c = resample(contour, samples);
   const onContour = meanDistance(s, contour) / sizePx;
   const coverage = meanDistance(c, stroke) / sizePx;
-  const deviation = (onContour + coverage) / 2;
-  return { accuracy: Math.max(0, 1 - deviation / zeroDeviation), deviation, onContour, coverage, sizePx };
+  const sb = boundingBox(stroke);
+  const ratio = Math.hypot(sb.width, sb.height) / (Math.hypot(b.width, b.height) || 1);
+  const sizePenalty = ratio > 0 ? Math.max(0, Math.abs(Math.log(ratio)) - Math.log(SIZE_TOLERANCE)) * SIZE_PENALTY_K : 1;
+  const deviation = (onContour + coverage) / 2 + sizePenalty;
+  return { accuracy: Math.max(0, 1 - deviation / zeroDeviation), deviation, onContour, coverage, sizePx, sizePenalty };
 }
 
 function meanDistance(points: readonly Point[], poly: readonly Point[]): number {

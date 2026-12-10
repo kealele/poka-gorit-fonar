@@ -28,6 +28,7 @@ export function testContent(over: Partial<GameContent> = {}): GameContent {
     upgrades: [],
     findings: [],
     orders: [],
+    places: [],
     holds: { start: RECT_6x4 },
     ...over,
   };

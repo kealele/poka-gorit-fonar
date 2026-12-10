@@ -76,8 +76,27 @@ export class DebugPanel {
           {},
           btn('Начать ночь', () => model.startNight()),
           btn('Погасить', () => model.lantern.setFraction(0.002)),
+          btn('Свет 10%', () => model.lantern.setFraction(0.1)),
         ),
         h('label.debug__field', {}, 'Свет ', this.lanternEl, lanternRange),
+      ),
+      section(
+        'Море',
+        h(
+          'div.debug__row',
+          {},
+          btn('Все зоны открыты: вкл/выкл', () => {
+            model.debugUnlockAll = !model.debugUnlockAll;
+          }),
+          ...model.world.rings.map((r) => btn(`→ ${r.zone.name}`, () => model.sea.debugTeleport(r.zone.id))),
+        ),
+        h(
+          'div.debug__row',
+          {},
+          btn('Поклёвка сейчас', () => model.sea.debugBite()),
+          btn('Поймать', () => model.sea.debugCatch()),
+          btn('Очистить трюм', () => model.hold.clear()),
+        ),
       ),
       section(
         'Деньги и прогресс',
@@ -106,9 +125,7 @@ export class DebugPanel {
           probe('Удар слабый', 'fish:hit', { damage: 1, strength: 0.15, hpFraction: 0.8 }),
           probe('Удар средний', 'fish:hit', { damage: 1, strength: 0.5, hpFraction: 0.5 }),
           probe('Удар сильный', 'fish:hit', { damage: 1, strength: 1, hpFraction: 0.2 }),
-          probe('Промах', 'reel:stroke', { grade: 'miss', accuracy: 0.3, result: 0 }),
-          probe('Поклёвка (зум)', 'fish:bite', { fishId: 'herring' }),
-          probe('Поймана (зум назад)', 'fish:caught', { fishId: 'herring' }),
+          probe('Промах', 'reel:stroke', { grade: 'miss', accuracy: 0.3, result: 0, figureId: 'circle' }),
         ),
         this.animEditor(),
       ),

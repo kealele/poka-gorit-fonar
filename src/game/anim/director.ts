@@ -50,7 +50,12 @@ export class AnimationDirector {
       events.on('fish:caught', () => this.zoomBack()),
       events.on('fish:escaped', () => this.zoomBack()),
       events.on('night:started', () => this.scene.cameras.main.fadeIn(this.ms(this.cfg().night.fadeInMs))),
-      events.on('lantern:out', () => this.scene.cameras.main.fade(this.ms(this.cfg().night.lanternOutFadeMs), 0, 0, 0)),
+      // Щупальца поднимаются (сцена), затем экран темнеет.
+      events.on('darkness:taken', () =>
+        this.scene.time.delayedCall(this.cfg().night.lostFadeDelayMs, () =>
+          this.scene.cameras.main.fade(this.ms(this.cfg().night.lanternOutFadeMs), 0, 0, 0),
+        ),
+      ),
     );
   }
 
@@ -133,7 +138,7 @@ export class AnimationDirector {
     this.scene.time.delayedCall(c.lifespanMs + 100, () => emitter.destroy());
   }
 
-  private rings(x: number, y: number, n: number, ms: number, scale: number, ease: string, alpha: number): void {
+  rings(x: number, y: number, n: number, ms: number, scale: number, ease: string, alpha: number): void {
     for (let i = 0; i < n; i++) {
       const ring = this.scene.add.image(x, y, FX_TEXTURES.ring).setScale(0.15).setAlpha(alpha).setDepth(49);
       ring.setTint(hex(TOKENS.color.contour));
