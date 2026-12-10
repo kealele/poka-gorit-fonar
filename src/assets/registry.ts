@@ -126,13 +126,6 @@ export function uiAssetSize(id: string): { w: number; h: number } | undefined {
   return (raw && svgSize(raw)) || undefined;
 }
 
-/** SVG ассета с исправленным фильтром (для сборки составных картинок, например курсора). */
-export function figmaSvg(id: string): string | undefined {
-  const e = assetEntry(id);
-  const raw = e?.file ? SVG_RAW[`/assets/${e.file}`] : undefined;
-  return raw ? fixFigmaSvg(raw) : undefined;
-}
-
 /**
  * URL SVG, который растягивается без сохранения пропорций (preserveAspectRatio="none"): «рваные» панели из Figma
  * подстраиваются под ширину текста (подсказка, плашка зоны, кнопки). Нет SVG — обычный URL.

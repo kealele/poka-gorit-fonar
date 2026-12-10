@@ -39,7 +39,7 @@ body {
   user-select: none;
   touch-action: none;
   overscroll-behavior: none;
-  /* Курсор из ассетов Figma (src/ui/cursor.ts); пока не собран — системный. */
+  /* Курсор рисует страница (src/ui/cursor.ts) — системный скрыт (--cursor: none). */
   cursor: var(--cursor, default);
 }
 
@@ -275,55 +275,52 @@ button {
 }
 
 /* ================= Течение подложек (src/ui/flow.ts) =================
- * Слой подложки = 3 кадра со сдвинутым «рваным» краем, сложенные (plus-lighter): видны два соседних кадра,
- * их прозрачности в сумме = 1 — середина сплошная, край медленно перетекает. Цикл — TOKENS.flow, у каждого элемента
- * своя фаза (--flow-phase), задний слой течёт медленнее. Ключевые кадры рассчитаны на FLOW_FRAMES = 3.
+ * Слой подложки — векторный контур (SVG path) размером с элемент; его точки каждый кадр сдвигает живой шум —
+ * «рваный» край плавно меняет форму. Пока контур снимается — неподвижная гладкая картинка (.flow__static).
  */
 .flow {
   position: absolute;
   display: block;
-  isolation: isolate;
   pointer-events: none;
 }
 
-.flow__f {
+.flow__static,
+.flow__svg {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  mix-blend-mode: plus-lighter;
+  overflow: visible;
+}
+
+/* ================= Курсор (src/ui/cursor.ts) =================
+ * Два слоя из Figma, края текут как у подложек. Системный курсор скрыт, пока страничный включён.
+ */
+.has-page-cursor {
+  --cursor: none;
+}
+
+.cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: var(--cursor-w);
+  height: var(--cursor-h);
+  z-index: var(--z-cursor);
+  pointer-events: none;
   opacity: 0;
-  animation: flow-frame var(--flow-period) linear infinite;
-  animation-delay: calc(var(--flow-phase, 0ms) - var(--i) * var(--flow-period) / 3);
+  will-change: transform;
 }
 
-.flow--back .flow__f {
-  animation-duration: var(--flow-period-back);
-  animation-delay: calc(var(--flow-phase, 0ms) - var(--i) * var(--flow-period-back) / 3);
-}
-
-/* Кадры ещё готовятся — неподвижная подложка. */
-.flow.is-static .flow__f {
-  animation: none;
-  opacity: 0;
-}
-
-.flow.is-static .flow__f:first-child {
+.cursor.is-visible {
   opacity: 1;
 }
 
-@keyframes flow-frame {
-  0% {
-    opacity: 0;
-  }
-  33.333% {
-    opacity: 1;
-  }
-  66.667%,
-  100% {
-    opacity: 0;
-  }
+.cursor__back {
+  inset: 0;
+  /* Курсор не масштабируется с интерфейсом — кайма в px устройства. */
+  filter: drop-shadow(0 0 1.5px var(--color-cursor-edge));
 }
 
 /* ================= Иконки и хоткеи ================= */
@@ -421,14 +418,18 @@ button {
   z-index: -1;
 }
 
-/* Кадры фона кнопки: цвет варианта, форма — маска из Figma (src/ui/flow.ts). */
-.btn__bg .flow__f {
+/* Фон кнопки: цвет варианта, форма — из Figma (до готовности контура — маска, потом течёт вектором). */
+.btn__bg .flow__static {
   background: var(--btn-bg);
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
-  transition: background var(--motion-fast) linear;
+}
+
+.btn__bg path {
+  fill: var(--btn-bg);
+  transition: fill var(--motion-fast) linear;
 }
 
 .btn--green {
@@ -1416,7 +1417,7 @@ button {
   position: absolute;
   left: calc(var(--x) * (var(--cell) + var(--gap)));
   top: calc(var(--y) * (var(--cell) + var(--gap)));
-  cursor: grab;
+  cursor: var(--cursor, grab);
   pointer-events: auto;
   touch-action: none;
   transition: transform var(--motion-fast) var(--motion-ease);
@@ -1529,7 +1530,7 @@ button {
 }
 
 .hold__piece--hand {
-  cursor: grab;
+  cursor: var(--cursor, grab);
   touch-action: none;
   animation: hand-wiggle 2.4s var(--motion-ease-in-out) infinite;
 }

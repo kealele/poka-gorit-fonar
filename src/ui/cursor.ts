@@ -1,60 +1,60 @@
-import { figmaSvg, rasterizeSvg } from '../assets/registry';
+import { h } from './dom';
+import { flowLayer } from './flow';
 
 /**
- * Курсор мыши из ассетов Figma (решение автора 2026-12-10): ДВА СЛОЯ, как у всех элементов — задний полупрозрачный
- * ореол `ui.cursor.back` (35×41) и передняя белая стрелка `ui.cursor.front` (28×32) по центру ореола.
- * Слои собираются в одну картинку и растеризуются ГЛАДКО (правило автора: никакой «пиксельности»): ×8 с запасом,
- * уменьшение ступенями, ровно под плотность пикселей экрана (100/125/150/200%). Результат — CSS-переменная --cursor.
+ * Курсор мыши из ассетов Figma (решения автора 2026-12-10): ДВА СЛОЯ — задний полупрозрачный ореол `ui.cursor.back`
+ * (35×41) и передняя белая стрелка `ui.cursor.front` (28×32) по центру ореола. Края обоих слоёв, как у всех подложек,
+ * плавно меняют форму (src/ui/flow.ts) — поэтому курсор рисует страница, а системный скрыт (styles.css: --cursor: none).
+ * Ореол обведён тонкой тёмной каймой — виден и на светлом (на тёмной воде кайма почти незаметна).
+ * Только мышь/перо; на тач-экранах курсора нет.
  */
 export const CURSOR = {
-  /**
-   * Где передняя стрелка лежит внутри ореола, px. Подобрано замером: ореол виден ровной каймой со всех сторон
-   * (не тоньше 1.25 px, в среднем ~2.3 px), как в макете «индикатор заброса».
-   */
+  /** Размер ореола, CSS px. */
+  width: 35,
+  height: 41,
+  /** Где передняя стрелка лежит внутри ореола, px (ровная кайма ореола со всех сторон, подобрано замером). */
   frontX: 3.2,
   frontY: 4.2,
-  /** Точка нажатия — кончик стрелки, px от левого верхнего угла картинки. */
+  frontWidth: 28,
+  frontHeight: 32,
+  /** Точка нажатия — кончик стрелки, px от левого верхнего угла ореола. */
   hotX: 5,
   hotY: 7,
-  /** Запас растеризации: курсор маленький, «рваный» край нужно сглаживать сильнее, чем панели. */
-  supersample: 8,
+  /** Течение края: курсор маленький — размах и волна меньше, чем у панелей (доли TOKENS.flow). */
+  ampK: 0.3,
+  waveK: 0.45,
 } as const;
 
-const W = 35;
-const H = 41;
+let el: HTMLElement | null = null;
 
-const inner = (svg: string, x: number, y: number) => svg.replace(/<\?xml[^>]*>/, '').replace('<svg', `<svg x="${x}" y="${y}"`);
+export function applyCursor(): void {
+  if (el || !matchMedia('(any-pointer: fine)').matches) return;
+  const opts = { ampK: CURSOR.ampK, waveK: CURSOR.waveK, fixed: true } as const;
+  const back = flowLayer('ui.cursor.back', 'cursor__back', { ...opts, back: true });
+  const front = flowLayer('ui.cursor.front', 'cursor__front', opts);
+  el = h('div.cursor', { ariaHidden: 'true' }, back, front);
+  el.style.setProperty('--cursor-w', `${CURSOR.width}px`);
+  el.style.setProperty('--cursor-h', `${CURSOR.height}px`);
+  front.style.left = `${CURSOR.frontX}px`;
+  front.style.top = `${CURSOR.frontY}px`;
+  front.style.width = `${CURSOR.frontWidth}px`;
+  front.style.height = `${CURSOR.frontHeight}px`;
+  document.body.append(el);
+  document.documentElement.classList.add('has-page-cursor');
 
-function cursorSvg(): string | undefined {
-  const back = figmaSvg('ui.cursor.back');
-  const front = figmaSvg('ui.cursor.front');
-  if (!back || !front) return undefined;
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${inner(back, 0, 0)}${inner(front, CURSOR.frontX, CURSOR.frontY)}</svg>`;
-}
-
-let dprWatch: MediaQueryList | null = null;
-
-/** Собрать курсор под текущую плотность экрана; при её смене (масштаб Windows, другой монитор) — пересобрать. */
-export async function applyCursor(root: HTMLElement = document.documentElement): Promise<void> {
-  const svg = cursorSvg();
-  if (!svg) return;
-  const dpr = Math.max(1, Math.min(4, window.devicePixelRatio || 1));
-  try {
-    const scales = [...new Set([1, Math.round(dpr * 100) / 100])];
-    const urls = await Promise.all(scales.map((s) => rasterizeSvg(svg, W * s, H * s, CURSOR.supersample)));
-    const hot = `${CURSOR.hotX} ${CURSOR.hotY}`;
-    const set = scales.map((s, i) => `url("${urls[i]}") ${s}x`).join(', ');
-    const sharp = `image-set(${set}) ${hot}, default`;
-    const plain = `url("${urls[0]}") ${hot}, default`;
-    root.style.setProperty('--cursor', CSS.supports('cursor', sharp) ? sharp : plain);
-  } catch (err) {
-    console.warn('Курсор из ассетов не собрался — остаётся системный', err);
-  }
-  dprWatch?.removeEventListener('change', onDprChange);
-  dprWatch = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
-  dprWatch.addEventListener('change', onDprChange);
-}
-
-function onDprChange(): void {
-  void applyCursor();
+  const move = (e: PointerEvent) => {
+    if (!el) return;
+    if (e.pointerType === 'touch') {
+      el.classList.remove('is-visible');
+      return;
+    }
+    el.style.transform = `translate(${e.clientX - CURSOR.hotX}px, ${e.clientY - CURSOR.hotY}px)`;
+    el.classList.add('is-visible');
+  };
+  // pointerrawupdate (где есть) — без ожидания кадра, курсор меньше отстаёт от мыши.
+  const evt = 'onpointerrawupdate' in window ? 'pointerrawupdate' : 'pointermove';
+  window.addEventListener(evt as 'pointermove', move, { passive: true, capture: true });
+  window.addEventListener('pointerdown', move, { passive: true, capture: true });
+  document.addEventListener('mouseleave', () => el?.classList.remove('is-visible'));
+  window.addEventListener('blur', () => el?.classList.remove('is-visible'));
 }

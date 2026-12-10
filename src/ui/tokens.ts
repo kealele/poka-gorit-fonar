@@ -93,6 +93,10 @@ export const TOKENS = {
     debugField: '#11202A',
     debugError: '#FF8A80',
     debugErrorBg: '#330000',
+
+    // --- Курсор ---
+    /** Тёмная кайма полупрозрачного ореола курсора — чтобы он был виден на светлом. */
+    cursorEdge: 'rgba(0, 0, 0, 0.7)',
   },
   font: {
     /**
@@ -192,25 +196,25 @@ export const TOKENS = {
     /** Поле вокруг окна, когда оно не помещается по высоте (телефон), px макета. */
     windowMargin: 16,
   },
-  z: { game: 0, hud: 10, window: 20, toast: 30, pause: 35, overlay: 40, debug: 100 },
+  z: { game: 0, hud: 10, window: 20, toast: 30, pause: 35, overlay: 40, debug: 100, cursor: 200 },
   /**
-   * «Течение» небрежных подложек (решение автора 2026-12-10: край медленно течёт, едва заметно): панели, кнопки, хоткеи,
-   * плашка зоны. Из гладкой подложки при запуске делается FLOW_FRAMES кадров со сдвинутым краем (src/ui/flow.ts),
-   * кадры по кругу перетекают друг в друга. Число кадров — константа FLOW_FRAMES (под неё ключевые кадры в styles.css).
+   * «Течение» небрежных подложек (решение автора 2026-12-10: край течёт, «побыстрее и заметнее», меняется САМА ФОРМА):
+   * панели, кнопки, хоткеи, плашка зоны. Контур подложки — вектор, точки которого живым шумом сдвигаются по нормали
+   * (src/ui/flow.ts).
    */
   flow: {
-    /** Полный цикл переливания, мс. */
-    periodMs: 7000,
+    /** За сколько мс рисунок края полностью сменяется. */
+    periodMs: 3600,
     /** Задний слой течёт чуть медленнее переднего — слои двигаются несинхронно. */
     backPeriodK: 1.35,
     /** Насколько сдвигается край, px макета. */
-    amplitude: 1.5,
+    amplitude: 4,
     /** Длина «волны» неровностей края, px макета. */
     wavelength: 26,
-    /** Предел стороны кадра, px (память телефона). */
-    maxSide: 1024,
-    /** Кадр не мельче этого × размер ассета в макете (запас на плотность экрана и растяжение). */
-    minScale: 3,
+    /** Расстояние между точками контура, CSS px (меньше — глаже, дороже). */
+    step: 3,
+    /** Предел стороны картинки, по которой снимается контур, px. */
+    traceMax: 1024,
   },
 } as const;
 
@@ -249,8 +253,6 @@ export function applyTokens(root: HTMLElement = document.documentElement, t: Tok
   for (const [k, v] of Object.entries(t.motion)) set(`--motion-${kebab(k)}`, typeof v === 'number' ? `${v}ms` : v);
   for (const [k, v] of Object.entries(t.z)) set(`--z-${kebab(k)}`, v);
   set('--touch-min', `${t.layout.touchMin}px`);
-  set('--flow-period', `${t.flow.periodMs}ms`);
-  set('--flow-period-back', `${Math.round(t.flow.periodMs * t.flow.backPeriodK)}ms`);
   set('--window-margin', px(t.layout.windowMargin));
 }
 
