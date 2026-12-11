@@ -296,6 +296,8 @@ button {
 
 /* ================= Курсор (src/ui/cursor.ts) =================
  * Два слоя из Figma, края текут как у подложек. Системный курсор скрыт, пока страничный включён.
+ * .cursor стоит ровно в точке мыши; стрелка и крючок сдвинуты так, что в точке мыши — кончик стрелки / ушко крючка.
+ * Во время вываживания над водой — крючок (.is-hook), он качается вокруг ушка (поворот задаёт cursor.ts).
  */
 .has-page-cursor {
   --cursor: none;
@@ -305,8 +307,8 @@ button {
   position: fixed;
   left: 0;
   top: 0;
-  width: var(--cursor-w);
-  height: var(--cursor-h);
+  width: 0;
+  height: 0;
   z-index: var(--z-cursor);
   pointer-events: none;
   opacity: 0;
@@ -315,6 +317,29 @@ button {
 
 .cursor.is-visible {
   opacity: 1;
+}
+
+.cursor__arrow,
+.cursor__hook {
+  position: absolute;
+}
+
+.cursor__hook {
+  visibility: hidden;
+  will-change: transform;
+}
+
+.cursor.is-hook .cursor__arrow {
+  visibility: hidden;
+}
+
+.cursor.is-hook .cursor__hook {
+  visibility: visible;
+}
+
+/* Крючок — красный дизайн-системы (в ассете голубой); прозрачность слоёв — из ассета. */
+.cursor__hook .flow__svg path {
+  fill: var(--color-danger);
 }
 
 .cursor__back {

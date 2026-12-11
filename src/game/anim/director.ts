@@ -1,5 +1,6 @@
 import type { Emitter } from '@core/events';
 import type { GameEvents } from '@core/gameEvents';
+import type { StrokeGrade } from '@core/reel/scoring';
 import { hex, TOKENS } from '@ui/tokens';
 import type * as Phaser from 'phaser';
 import type { CameraRig } from './cameraRig';
@@ -36,6 +37,8 @@ export function ensureFxTextures(scene: Phaser.Scene): void {
 export class AnimationDirector {
   private readonly offs: (() => void)[] = [];
   private timeScale = 1;
+  /** Цвет последнего штриха (для тряски удара). */
+  private lastGrade: StrokeGrade | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -47,8 +50,13 @@ export class AnimationDirector {
   ) {
     ensureFxTextures(scene);
     this.offs.push(
-      events.on('fish:hit', (e) => this.impact(e.strength)),
+      events.on('fish:hit', (e) => {
+        this.impact(e.strength, this.lastGrade);
+        this.lastGrade = null;
+      }),
+      // reel:stroke приходит раньше fish:hit — запоминаем цвет штриха для тряски.
       events.on('reel:stroke', (e) => {
+        this.lastGrade = e.grade;
         if (e.grade === 'miss') this.miss();
       }),
       events.on('cast:landed', (e) => this.splash(e.x, e.y, 0.5)),
@@ -94,11 +102,15 @@ export class AnimationDirector {
     return v / Math.max(0.01, this.timeScale);
   }
 
-  /** Удар по рыбе: сила 0..1 определяет тряску, вспышку, толчок зума и всплеск. */
-  impact(strength: number): void {
+  /**
+   * Удар по рыбе: сила 0..1 определяет тряску, вспышку, толчок зума и всплеск. Тряска ещё и по цвету штриха:
+   * зелёный — полная, жёлтый — слабее, красный — без тряски (impact.shakeByGrade).
+   */
+  impact(strength: number, grade: StrokeGrade | null = null): void {
     const c = this.cfg().impact;
     const cam = this.rig.cam;
-    cam.shake(this.ms(pick(c.shakeMs, strength)), pick(c.shakeIntensity, strength));
+    const k = grade && grade !== 'miss' ? c.shakeByGrade[grade] : 1;
+    if (k > 0) cam.shake(this.ms(pick(c.shakeMs, strength)), pick(c.shakeIntensity, strength) * k);
     const a = pick(c.flashAlpha, strength);
     cam.flash(this.ms(pick(c.flashMs, strength)), 255 * a, 255 * a, 255 * a);
     this.scene.tweens.add({

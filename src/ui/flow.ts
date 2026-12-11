@@ -21,9 +21,10 @@ import { TOKENS } from './tokens';
 type FlowMode = 'img' | 'mask';
 
 interface Shape {
-  /** Контур в долях размера ассета. */
+  /** Контуры в долях размера ассета, подряд; starts — начало каждого (внешний край и отверстия, например ушко крючка). */
   u: Float32Array;
   v: Float32Array;
+  starts: number[];
   /** Цвет заливки (для mask — не используется: цвет задаёт CSS). */
   fill: string;
   opacity: number;
@@ -44,7 +45,8 @@ interface Live {
   onscreen: boolean;
   w: number;
   h: number;
-  /** Точки, разнесённые на ~step px, с нормалями и весом (0 — на краю картинки, не двигается). */
+  /** Точки, разнесённые на ~step px, с нормалями и весом (0 — на краю картинки, не двигается); loops — начала контуров. */
+  loops: number[];
   bx: Float32Array;
   by: Float32Array;
   nx: Float32Array;
@@ -193,20 +195,41 @@ async function traceShape(id: string, mode: FlowMode): Promise<Shape | null> {
       n++;
     }
   }
-  const loop = marchingSquares(alpha, W + 2, H + 2, maxA * 0.5);
-  if (loop.length < 8) return null;
-  const u = new Float32Array(loop.length / 2);
-  const v = new Float32Array(loop.length / 2);
-  for (let i = 0; i < u.length; i++) {
-    u[i] = ((loop[i * 2] ?? 0) - 1) / W;
-    v[i] = ((loop[i * 2 + 1] ?? 0) - 1) / H;
+  // Внешний край и заметные отверстия/части (≥ 3% площади самого большого контура); мелкие крошки — мимо.
+  const all = marchingSquares(alpha, W + 2, H + 2, maxA * 0.5).filter((l) => l.length >= 16);
+  const areas = all.map(loopArea);
+  const maxArea = Math.max(0, ...areas);
+  const loops = all.filter((_, i) => (areas[i] ?? 0) >= maxArea * 0.03);
+  if (!loops.length) return null;
+  const total = loops.reduce((s, l) => s + l.length / 2, 0);
+  const u = new Float32Array(total);
+  const v = new Float32Array(total);
+  const starts: number[] = [];
+  let j = 0;
+  for (const loop of loops) {
+    starts.push(j);
+    for (let i = 0; i < loop.length / 2; i++, j++) {
+      u[j] = ((loop[i * 2] ?? 0) - 1) / W;
+      v[j] = ((loop[i * 2 + 1] ?? 0) - 1) / H;
+    }
   }
   const fill = `rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`;
-  return { u, v, fill, opacity: maxA };
+  return { u, v, starts, fill, opacity: maxA };
 }
 
-/** Самый длинный замкнутый контур уровня iso (с интерполяцией по краю клетки — гладкий, без ступенек). */
-function marchingSquares(a: Float32Array, w: number, h: number, iso: number): number[] {
+/** Площадь контура (модуль, формула шнурования). */
+function loopArea(l: number[]): number {
+  let a = 0;
+  const n = l.length / 2;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    a += (l[i * 2] ?? 0) * (l[j * 2 + 1] ?? 0) - (l[j * 2] ?? 0) * (l[i * 2 + 1] ?? 0);
+  }
+  return Math.abs(a) / 2;
+}
+
+/** Все замкнутые контуры уровня iso (с интерполяцией по краю клетки — гладкие, без ступенек). */
+function marchingSquares(a: Float32Array, w: number, h: number, iso: number): number[][] {
   // Точки на рёбрах клеток: ключ ребра → координаты; отрезки соединяют рёбра. Сборка петель — по соседству.
   const pos = new Map<number, [number, number]>();
   const adj = new Map<number, number[]>();
@@ -276,7 +299,7 @@ function marchingSquares(a: Float32Array, w: number, h: number, iso: number): nu
     }
   }
   const seen = new Set<number>();
-  let best: number[] = [];
+  const loops: number[][] = [];
   for (const start of adj.keys()) {
     if (seen.has(start)) continue;
     const loop: number[] = [];
@@ -291,9 +314,9 @@ function marchingSquares(a: Float32Array, w: number, h: number, iso: number): nu
       prev = cur;
       cur = next;
     }
-    if (loop.length > best.length) best = loop;
+    loops.push(loop);
   }
-  return best;
+  return loops;
 }
 
 // ---------- Живой морфинг ----------
@@ -304,6 +327,8 @@ function attach(el: HTMLElement, shape: Shape, back: boolean): void {
   svg.classList.add('flow__svg');
   svg.setAttribute('preserveAspectRatio', 'none');
   const path = document.createElementNS(SVG_NS, 'path');
+  // Отверстия (ушко крючка) — по правилу even-odd.
+  path.setAttribute('fill-rule', 'evenodd');
   if (el.dataset.flowMode !== 'mask') {
     path.setAttribute('fill', shape.fill);
     path.setAttribute('fill-opacity', String(shape.opacity));
@@ -323,6 +348,7 @@ function attach(el: HTMLElement, shape: Shape, back: boolean): void {
     onscreen: true,
     w: 0,
     h: 0,
+    loops: [],
     bx: new Float32Array(0),
     by: new Float32Array(0),
     nx: new Float32Array(0),
@@ -366,51 +392,63 @@ function layout(l: Live, w: number, h: number): void {
   l.w = w;
   l.h = h;
   l.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  const { u, v } = l.shape;
-  const n = u.length;
+  const { u, v, starts } = l.shape;
   const px: number[] = [];
   const py: number[] = [];
+  const loops: number[] = [];
   const step = TOKENS.flow.step * (l.fixed ? 0.5 : 1); // мелкий курсор — точки чаще
-  for (let i = 0; i < n; i++) {
-    const x0 = (u[i] ?? 0) * w;
-    const y0 = (v[i] ?? 0) * h;
-    const x1 = (u[(i + 1) % n] ?? 0) * w;
-    const y1 = (v[(i + 1) % n] ?? 0) * h;
-    const len = Math.hypot(x1 - x0, y1 - y0);
-    const parts = Math.max(1, Math.round(len / step));
-    for (let s = 0; s < parts; s++) {
-      // Разреживание: соседние точки ближе step/2 пропускаем.
-      const x = x0 + ((x1 - x0) * s) / parts;
-      const y = y0 + ((y1 - y0) * s) / parts;
-      const lx = px[px.length - 1];
-      const ly = py[py.length - 1];
-      if (lx !== undefined && ly !== undefined && Math.hypot(x - lx, y - ly) < step * 0.5) continue;
-      px.push(x);
-      py.push(y);
+  for (let c = 0; c < starts.length; c++) {
+    const from = starts[c] ?? 0;
+    const n = (starts[c + 1] ?? u.length) - from;
+    const first = px.length;
+    loops.push(first);
+    for (let i = 0; i < n; i++) {
+      const x0 = (u[from + i] ?? 0) * w;
+      const y0 = (v[from + i] ?? 0) * h;
+      const x1 = (u[from + ((i + 1) % n)] ?? 0) * w;
+      const y1 = (v[from + ((i + 1) % n)] ?? 0) * h;
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      const parts = Math.max(1, Math.round(len / step));
+      for (let s = 0; s < parts; s++) {
+        // Разреживание: соседние точки ближе step/2 пропускаем.
+        const x = x0 + ((x1 - x0) * s) / parts;
+        const y = y0 + ((y1 - y0) * s) / parts;
+        const lx = px[px.length - 1];
+        const ly = py[py.length - 1];
+        if (px.length > first && lx !== undefined && ly !== undefined && Math.hypot(x - lx, y - ly) < step * 0.5) continue;
+        px.push(x);
+        py.push(y);
+      }
     }
   }
-  const m = px.length;
+  const total = px.length;
+  l.loops = loops;
   l.bx = Float32Array.from(px);
   l.by = Float32Array.from(py);
-  l.nx = new Float32Array(m);
-  l.ny = new Float32Array(m);
-  l.wt = new Float32Array(m);
+  l.nx = new Float32Array(total);
+  l.ny = new Float32Array(total);
+  l.wt = new Float32Array(total);
   const amp = layerAmp(l);
-  for (let i = 0; i < m; i++) {
-    const ax = px[(i - 2 + m) % m] ?? 0;
-    const ay = py[(i - 2 + m) % m] ?? 0;
-    const bx = px[(i + 2) % m] ?? 0;
-    const by = py[(i + 2) % m] ?? 0;
-    const tx = bx - ax;
-    const ty = by - ay;
-    const tl = Math.hypot(tx, ty) || 1;
-    l.nx[i] = ty / tl;
-    l.ny[i] = -tx / tl;
-    // Прижатые к краю картинки участки не двигаются (плавный переход за 2 амплитуды).
-    const x = px[i] ?? 0;
-    const y = py[i] ?? 0;
-    const edge = Math.min(x, y, w - x, h - y);
-    l.wt[i] = Math.max(0, Math.min(1, edge / (amp * 2 + 0.01)));
+  for (let c = 0; c < loops.length; c++) {
+    const from = loops[c] ?? 0;
+    const m = (loops[c + 1] ?? total) - from;
+    for (let k = 0; k < m; k++) {
+      const i = from + k;
+      const ax = px[from + ((k - 2 + m) % m)] ?? 0;
+      const ay = py[from + ((k - 2 + m) % m)] ?? 0;
+      const bx = px[from + ((k + 2) % m)] ?? 0;
+      const by = py[from + ((k + 2) % m)] ?? 0;
+      const tx = bx - ax;
+      const ty = by - ay;
+      const tl = Math.hypot(tx, ty) || 1;
+      l.nx[i] = ty / tl;
+      l.ny[i] = -tx / tl;
+      // Прижатые к краю картинки участки не двигаются (плавный переход за 2 амплитуды).
+      const x = px[i] ?? 0;
+      const y = py[i] ?? 0;
+      const edge = Math.min(x, y, w - x, h - y);
+      l.wt[i] = Math.max(0, Math.min(1, edge / (amp * 2 + 0.01)));
+    }
   }
 }
 
@@ -459,13 +497,17 @@ function frame(t: number): void {
     const wave = layerWave(l);
     const m = l.bx.length;
     let d = '';
+    let next = 0;
     for (let i = 0; i < m; i++) {
       const x = l.bx[i] ?? 0;
       const y = l.by[i] ?? 0;
       const k = edgeNoise(x / wave + l.seed, y / wave, tt) * amp * (l.wt[i] ?? 0);
       const X = x + (l.nx[i] ?? 0) * k;
       const Y = y + (l.ny[i] ?? 0) * k;
-      d += `${i ? 'L' : 'M'}${X.toFixed(2)} ${Y.toFixed(2)}`;
+      // Новый контур — новый подпуть.
+      const start = i === (l.loops[next] ?? -1);
+      if (start) next++;
+      d += `${start ? (i ? 'ZM' : 'M') : 'L'}${X.toFixed(2)} ${Y.toFixed(2)}`;
     }
     l.path.setAttribute('d', `${d}Z`);
   }

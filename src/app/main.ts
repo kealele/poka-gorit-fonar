@@ -10,7 +10,7 @@ import type { AnimationDirector } from '@game/anim/director';
 import { createGame } from '@game/createGame';
 import { Controls } from '@game/input/controls';
 import { applyAssetVars } from '@ui/assetVars';
-import { applyCursor } from '@ui/cursor';
+import { applyCursor, setCursorHook } from '@ui/cursor';
 import { DebugPanel } from '@ui/debug/debugPanel';
 import { h } from '@ui/dom';
 import { flowAssetIds, prepareFlows } from '@ui/flow';
@@ -95,6 +95,10 @@ async function main(): Promise<void> {
   });
 
   hud.onTap = (x, y) => game.events.emit('ui:tap', x, y);
+
+  // Вываживание: курсор — крючок (над водой), после боя — снова стрелка.
+  model.events.on('fish:bite', () => setCursorHook(true));
+  for (const e of ['fish:caught', 'fish:escaped', 'night:started', 'night:ended'] as const) model.events.on(e, () => setCursorHook(false));
 
   let timeScale = 1;
   const director = () => game.registry.get('director') as AnimationDirector | undefined;

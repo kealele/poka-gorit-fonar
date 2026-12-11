@@ -73,4 +73,12 @@ describe('Параметры анимаций', () => {
     b.reset();
     expect(b.config).toEqual(ANIM_DEFAULTS);
   });
+
+  it('тряска удара по цвету штриха: зелёный — полная, жёлтый — слабее, красный — нет (решение автора 2026-12-11)', () => {
+    const k = ANIM_DEFAULTS.impact.shakeByGrade;
+    expect(k.green).toBe(1);
+    expect(k.yellow).toBeGreaterThan(0);
+    expect(k.yellow).toBeLessThan(k.green);
+    expect(k.red).toBe(0);
+  });
 });

@@ -128,6 +128,9 @@ export const MANIFEST = {
   // курсор в src/ui/cursor.ts; сместить стрелку или «кончик» — CURSOR там же.
   'ui.cursor.back': ui('ui/blocks/cursor/cursor-back.svg'),
   'ui.cursor.front': ui('ui/blocks/cursor/cursor-front.svg'),
+  // Курсор-крючок во время вываживания (решение автора 2026-12-11): ореол + крючок, висит на ушке и качается.
+  'ui.cursor.hook.back': ui('ui/blocks/cursor/fishing/cursor-fishing-back.svg'),
+  'ui.cursor.hook.front': ui('ui/blocks/cursor/fishing/cursor-fishing-front.svg'),
   // Иконка ЛКМ (подсказка вываживания) — экспорт автора; пока зеркальная копия иконки ПКМ.
   'ui.icon.mouse-lmb': { kind: 'svg', file: null, fallback: { id: 'ui.icon.mouse-rmb', mirror: true } },
   // Экспорт автора (п. 3.1). Пока файлов нет — процедурные заглушки по токенам (styles.css).

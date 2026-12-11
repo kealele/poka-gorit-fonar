@@ -22,9 +22,10 @@ const GRADE_COLOR: Record<StrokeGrade, string> = {
  *    рваное белое пятно — подсказка, откуда удобно начать, медленно «дышит»;
  *  - штрих игрока рисуется сразу, без задержки; после отпускания контур тает, штрих окрашивается по результату,
  *    держится и тает; следующая фигура проявляется чуть позже (Figma «Результат»);
- *  - под водой — тёмный силуэт рыбы: чем меньше HP, тем слабее бьётся; к концу времени тянет к краю и уходит;
- *  - удар: рывок силуэта, всплеск, тряска/вспышка (режиссёр); промах читается иначе — круги, штрих сереет;
- *  - поимка — рыба выпрыгивает из воды; срыв — силуэт уходит в глубину.
+ *  - рыба под водой НЕ видна (силуэт убран — решение автора 2026-12-11, reel.fishAlpha 0), но движется: чем меньше
+ *    HP, тем слабее бьётся; к концу времени тянет к краю и уходит — за ней следуют леска и всплески;
+ *  - удар: рывок рыбы, всплеск, тряска/вспышка (режиссёр); промах читается иначе — круги, штрих сереет;
+ *  - поимка — рыба выпрыгивает из воды; срыв — уходит в глубину.
  * Координаты — мировые; контур вписан в прямоугольник в центре кадра вываживания.
  */
 export class ReelView {
@@ -158,12 +159,13 @@ export class ReelView {
     this.reveal = 0;
     this.scene.tweens.killTweensOf(this.contourL);
     this.contourL.alpha = 1;
-    this.scene.tweens.add({ targets: this, reveal: 1, duration: c.revealMs, ease: 'Sine.easeInOut' });
+    const revealMs = Math.min(c.revealMaxMs, Math.max(c.revealMinMs, (this.contourLine.length / c.revealPxPerSec) * 1000));
+    this.scene.tweens.add({ targets: this, reveal: 1, duration: revealMs, ease: c.revealEase });
     const p0 = this.contour[0];
     if (p0) {
       const dot = { x: p0.x, y: p0.y, scale: 0 };
       this.dot = dot;
-      this.scene.tweens.add({ targets: dot, scale: 1, duration: 320, delay: c.revealMs * 0.6, ease: 'Cubic.easeOut' });
+      this.scene.tweens.add({ targets: dot, scale: 1, duration: 320, delay: Math.min(revealMs * 0.6, 400), ease: 'Cubic.easeOut' });
     }
   }
 
