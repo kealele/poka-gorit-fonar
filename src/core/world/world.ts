@@ -272,6 +272,15 @@ export class World {
   private generateHazards(): Hazard[] {
     const hz = this.b.hazards;
     const out: Hazard[] = [];
+    // Уже поставленные — по клеткам: новое препятствие не ставится, если налезает на соседнее (порядок обхода
+    // постоянный — расстановка одинакова при каждом запуске).
+    const placed = new Map<string, Hazard[]>();
+    const overlaps = (x: number, y: number, r: number, gx: number, gy: number) => {
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++)
+          for (const o of placed.get(`${gx + dx},${gy + dy}`) ?? []) if (Math.hypot(o.x - x, o.y - y) < o.r + r + hz.minGap) return true;
+      return false;
+    };
     const n = Math.ceil(this.edgeRadius / hz.cell);
     for (let gy = -n; gy <= n; gy++) {
       for (let gx = -n; gx <= n; gx++) {
@@ -287,12 +296,16 @@ export class World {
         const [lo, hi] = kind === 'rock' ? hz.rockRadius : hz.wreckRadius;
         const r = lo + (hi - lo) * hash01(gx, gy, hz.seed + 4);
         if (r0 + r > this.edgeRadius - 150) continue;
+        if (overlaps(x, y, r, gx, gy)) continue;
         const variant = Math.floor(hash01(gx, gy, hz.seed + 5) * 1000);
         const angle = hash01(gx, gy, hz.seed + 6) * Math.PI * 2;
         const shapes = this.hazardShapes[kind] ?? [];
         const look = shapes.length ? variant % shapes.length : variant;
         const parts = shapePartsInWorld(shapes[look], x, y, r * hz.imageScale, angle) ?? [{ x, y, r }];
-        out.push({ id: `h${gx}_${gy}`, kind, x, y, r, variant, look, angle, parts });
+        const h: Hazard = { id: `h${gx}_${gy}`, kind, x, y, r, variant, look, angle, parts };
+        out.push(h);
+        const key = `${gx},${gy}`;
+        placed.set(key, [...(placed.get(key) ?? []), h]);
       }
     }
     return out;

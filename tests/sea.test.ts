@@ -68,6 +68,18 @@ describe('Мир моря', () => {
     expect(density('shallows')).toBeLessThan(density('fog'));
   });
 
+  it('препятствия не налезают друг на друга; скалы — в диапазоне радиусов баланса', () => {
+    const w = world();
+    const hz = BALANCE.hazards;
+    for (const h of w.hazards) {
+      if (h.kind === 'rock') {
+        expect(h.r).toBeGreaterThanOrEqual(hz.rockRadius[0]);
+        expect(h.r).toBeLessThanOrEqual(hz.rockRadius[1]);
+      }
+      for (const o of w.hazardsNear(h, 600)) if (o !== h) expect(dist(o, h)).toBeGreaterThanOrEqual(o.r + h.r + hz.minGap - 0.01);
+    }
+  });
+
   it('находки лежат на открытой воде в своих зонах; места именованы', () => {
     const w = world();
     expect(w.findings).toHaveLength(CONTENT.findings.length);
