@@ -1,4 +1,4 @@
-import type { CellShape, GameContent } from '../src/core/content/types';
+import type { CellShape, GameContent, IslandDef } from '../src/core/content/types';
 import { ManualClock, MemoryStorage } from '../src/core/deps';
 import { mulberry32 } from '../src/core/util/rng';
 
@@ -19,6 +19,15 @@ export function testDeps(seed = 1) {
   return { clock: new ManualClock(), random: mulberry32(seed), storage: new MemoryStorage() };
 }
 
+/** Простой остров для тестов: круг (24 точки) радиусом 0,31 картинки, сход — внизу. */
+export const TEST_ISLAND: IslandDef = {
+  shore: Array.from({ length: 24 }, (_, i) => {
+    const a = (i / 24) * Math.PI * 2 + Math.PI / 2;
+    return [0.31 * Math.cos(a), 0.31 * Math.sin(a)] as const;
+  }),
+  landing: [0, 0.31],
+};
+
 /** Минимальный контент для тестов модели. */
 export function testContent(over: Partial<GameContent> = {}): GameContent {
   return {
@@ -29,6 +38,7 @@ export function testContent(over: Partial<GameContent> = {}): GameContent {
     findings: [],
     orders: [],
     places: [],
+    island: TEST_ISLAND,
     holds: { start: RECT_6x4 },
     ...over,
   };

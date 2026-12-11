@@ -126,6 +126,17 @@ export interface OrderDef {
   reward: number;
 }
 
+/**
+ * Остров с деревней: берег и сход к воде, снятые с картинки острова (scripts/make-island-shape.py).
+ * Координаты: центр картинки — (0, 0), длинная сторона картинки = 1 (в мире × BALANCE.world.islandSize).
+ */
+export interface IslandDef {
+  /** Контур берега — граница столкновений лодки (замкнутый многоугольник). */
+  shore: readonly (readonly [number, number])[];
+  /** Нижний край схода к воде: к нему примыкает пирс причала (пирс идёт отсюда на юг). */
+  landing: readonly [number, number];
+}
+
 export interface GameContent {
   fish: readonly FishDef[];
   zones: readonly ZoneDef[];
@@ -135,6 +146,8 @@ export interface GameContent {
   orders: readonly OrderDef[];
   /** Именованные места в море. */
   places: readonly PlaceDef[];
+  /** Остров: берег и сход (с картинки). */
+  island: IslandDef;
   /** Формы трюма: 'start' — стартовая; улучшения лодки ссылаются на свои формы через эффект holdShape. */
   holds: Readonly<Record<string, CellShape>>;
 }

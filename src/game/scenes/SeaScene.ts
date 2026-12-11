@@ -303,6 +303,12 @@ export class SeaScene extends Phaser.Scene {
     this.water.fit(view, this.timeSec);
   }
 
+  /** Свет фонаря причала из конфига анимаций (правится вживую в отладке). */
+  private dockLamp(): { radius: number; soft: number; warm: number; flicker: number } {
+    const d = this.cfg.dockLamp;
+    return { radius: d.radius, soft: d.soft, warm: d.warmAmount, flicker: d.flicker };
+  }
+
   private updateLight(view: Phaser.Geom.Rectangle): void {
     const c = this.cfg.light;
     const sea = this.model.sea;
@@ -312,7 +318,7 @@ export class SeaScene extends Phaser.Scene {
     let radius = c.radiusLow + (c.radiusFull - c.radiusLow) * f ** c.power;
     if (sea.dark) radius = c.radiusLow * c.darkRadiusK * (0.75 + 0.25 * Math.sin(this.timeSec * 9) * Math.sin(this.timeSec * 3.7));
     if (sea.phase === 'ended' && sea.summary?.reason === 'lost') radius = 0;
-    const flicker = f < 0.2 || sea.dark ? c.flickerLow : c.flicker;
+    const flicker = f < this.model.balance.lantern.lowFraction || sea.dark ? c.flickerLow : c.flicker;
     const lead = c.leadPx * b.speedFraction;
     const dir = { x: Math.cos(b.heading), y: Math.sin(b.heading) };
     this.light.params = {
@@ -328,6 +334,7 @@ export class SeaScene extends Phaser.Scene {
       warm: rgb(TOKENS.color.lanternGlow),
       warmAmount: c.warmAmount * (sea.dark ? 0.3 : 0.4 + 0.6 * f),
       flicker,
+      lamp: { ...this.objects.lamp, ...this.dockLamp() },
     };
     this.light.fit(view, this.timeSec);
   }

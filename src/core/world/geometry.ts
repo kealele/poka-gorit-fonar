@@ -32,3 +32,35 @@ export function wrapAngle(a: number): number {
   if (r < 0) r += Math.PI * 2;
   return r - Math.PI;
 }
+
+/** Точка внутри многоугольника (чётность пересечений луча). */
+export function insidePolygon(p: Vec, poly: readonly Vec[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i] as Vec;
+    const b = poly[j] as Vec;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/** Ближайшая к p точка на границе замкнутого многоугольника. */
+export function closestOnPolygon(p: Vec, poly: readonly Vec[]): Vec {
+  let best: Vec = poly[0] ?? p;
+  let bestD = Number.POSITIVE_INFINITY;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[j] as Vec;
+    const b = poly[i] as Vec;
+    const ex = b.x - a.x;
+    const ey = b.y - a.y;
+    const l2 = ex * ex + ey * ey;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.y - a.y) * ey) / l2)) : 0;
+    const q = { x: a.x + ex * t, y: a.y + ey * t };
+    const d = (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = q;
+    }
+  }
+  return best;
+}

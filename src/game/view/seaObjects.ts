@@ -31,6 +31,8 @@ export class SeaObjects {
   private cullTimer = 0;
   private speckAcc = 0;
   private t = 0;
+  /** Огонь фонаря на конце пирса, px мира: оттуда светит свет причала (SeaScene → LightLayer). */
+  readonly lamp: { x: number; y: number };
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -39,14 +41,8 @@ export class SeaObjects {
   ) {
     const w = model.world;
     const island = makeVisual(scene, 'world.island', w.island.x, w.island.y).setDepth(DEPTH.island);
-    fitTo(island, 'world.island');
-    // Причал — пирс от берега в море: картинка по оси пирса (facing — куда на картинке смотрит конец в море).
-    const pier = w.pier;
-    const dockEntry = assetEntry('world.dock');
-    const dockFacing = ((dockEntry?.kind === 'image' ? dockEntry.facing : 0) ?? 0) * (Math.PI / 180);
-    const dock = makeVisual(scene, 'world.dock', pier.x, pier.y).setDepth(DEPTH.dock);
-    dock.setRotation(pier.angle - dockFacing);
-    fitTo(dock, 'world.dock', pier.length);
+    const k = fitTo(island, 'world.island', w.islandSize);
+    this.lamp = this.buildPier(k);
     this.ripple(w.dock.x, w.dock.y, 170);
 
     this.specks = scene.add.particles(0, 0, FX_TEXTURES.dot, {
@@ -59,6 +55,30 @@ export class SeaObjects {
       blendMode: Phaser.BlendModes.ADD,
     });
     this.specks.setDepth(DEPTH.specks);
+  }
+
+  /**
+   * Пирс — продолжение схода с картинки острова (решение автора 2026-12-11): от края досок острова на юг повторяется
+   * полоса досок, внизу — конец со столбиками и фонарём. Масштаб k — как у острова (те же пиксели картинки).
+   * Возвращает огонь фонаря в мире.
+   */
+  private buildPier(k: number): { x: number; y: number } {
+    const pier = this.model.world.pier;
+    const top = pier.y - pier.length / 2;
+    const endTex = this.scene.textures.get('world.pier.end').getSourceImage();
+    const planksTex = this.scene.textures.get('world.pier.planks').getSourceImage();
+    const endH = endTex.height * k;
+    const planksLen = Math.max(0, pier.length - endH);
+    this.scene.add
+      .tileSprite(pier.x, top, planksTex.width, planksLen / k, 'world.pier.planks')
+      .setOrigin(0.5, 0)
+      .setScale(k)
+      .setDepth(DEPTH.dock);
+    const endY = top + planksLen;
+    this.scene.add.image(pier.x, endY, 'world.pier.end').setOrigin(0.5, 0).setScale(k).setDepth(DEPTH.dock);
+    const e = assetEntry('world.pier.end');
+    const glow = (e?.kind === 'image' && e.glow) || { x: 0.5, y: 0.5 };
+    return { x: pier.x + (glow.x - 0.5) * endTex.width * k, y: endY + glow.y * endH };
   }
 
   /** Тихие круги на воде вокруг неподвижного объекта (причал, скала). */

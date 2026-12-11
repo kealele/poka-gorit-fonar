@@ -130,6 +130,12 @@ uniform vec3 uDarkColor;
 uniform vec3 uWarm;
 uniform float uWarmAmount;
 uniform float uFlicker;
+// Фонарь на конце пирса: свой тёплый круг, горит всегда (решение автора 2026-12-11).
+uniform vec2 uLamp;
+uniform float uLampRadius;
+uniform float uLampSoft;
+uniform float uLampWarm;
+uniform float uLampFlicker;
 void main() {
   vec2 w = worldPos();
   vec2 p = w - uCenter;
@@ -141,10 +147,17 @@ void main() {
   float n = vnoise(w * 0.004 + vec2(uTime * 0.8, -uTime * 0.6));
   float rad = max(0.0, uRadius * (1.0 + uFlicker * (n - 0.5)));
   float lit = 1.0 - smoothstep(rad * (1.0 - uSoft), rad, dist);
+  // Фонарь причала: круг со своим мерцанием; освещённое — где светит хоть один из фонарей.
+  float ld = length(w - uLamp);
+  float ln = vnoise(uLamp * 0.01 + vec2(uTime * 1.3, uTime * 0.9));
+  float lrad = max(0.0, uLampRadius * (1.0 + uLampFlicker * (ln - 0.5)));
+  float lampLit = lrad > 0.0 ? 1.0 - smoothstep(lrad * (1.0 - uLampSoft), lrad, ld) : 0.0;
+  lit = max(lit, lampLit);
   float alpha = uDark * (1.0 - lit);
   vec3 col = uDarkColor;
   // Тёплое свечение у фонаря — поверх воды (премультиплицированный альфа: цвет добавляется).
   float warm = (1.0 - smoothstep(0.0, rad * 0.8, dist)) * uWarmAmount * (0.85 + 0.3 * n);
+  warm += lrad > 0.0 ? (1.0 - smoothstep(0.0, lrad * 0.85, ld)) * uLampWarm * (0.8 + 0.4 * ln) : 0.0;
   gl_FragColor = vec4(col * alpha + uWarm * warm, alpha);
 }
 `;
@@ -255,6 +268,8 @@ export interface LightParams {
   warm: readonly [number, number, number];
   warmAmount: number;
   flicker: number;
+  /** Фонарь причала: где, радиус круга (0 — нет), мягкость края, тёплый отсвет, мерцание. */
+  lamp: { x: number; y: number; radius: number; soft: number; warm: number; flicker: number };
 }
 
 export class LightLayer extends WorldQuad {
@@ -280,6 +295,11 @@ export class LightLayer extends WorldQuad {
     set('uWarm', [...p.warm]);
     set('uWarmAmount', p.warmAmount);
     set('uFlicker', p.flicker);
+    set('uLamp', [p.lamp.x, p.lamp.y]);
+    set('uLampRadius', p.lamp.radius);
+    set('uLampSoft', p.lamp.soft);
+    set('uLampWarm', p.lamp.warm);
+    set('uLampFlicker', p.lamp.flicker);
   }
 }
 

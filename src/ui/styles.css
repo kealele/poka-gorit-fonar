@@ -763,73 +763,296 @@ button {
   }
 }
 
-/* Полоса света фонаря (≈ «Общий»: рамка со стрелками 722 px, по центру — фонарь). */
+/*
+ * Полоса света фонаря (≈ «Общий»: рамка 722 px, кольцо с фонарём по центру). Геометрия картинок — переменные
+ * из src/ui/components/lanternBar.ts (--channel-y, --ring-x…). Фонарь свисает с верхнего края экрана (решение автора
+ * 2026-12-11): ушко чуть уходит за край.
+ */
+@property --grow {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 .hud__lantern {
   position: absolute;
-  top: calc(105 * var(--u) + var(--safe-top));
+  top: var(--safe-top);
   left: 50%;
   transform: translateX(-50%);
 }
 
 .lantern {
+  --grow: 0;
+  --flame: 1;
+  --flick: 1;
   position: relative;
   width: calc(722 * var(--u));
-  height: calc(40 * var(--u));
+  aspect-ratio: var(--frame-aspect);
+  /* Верх фонаря — на 4 единицы выше края экрана: фонарь висит на крюке за кадром. */
+  translate: 0 calc(var(--lamp-overhang) * 722 * var(--u) / var(--frame-aspect) - 4 * var(--u));
+  /* Ровный рост на всём протяжении (щупальца — до ±32 % ширины от кольца, дальше рамки совпадают). */
+  transition: --grow var(--motion-lantern-grow) var(--motion-ease-in-out);
 }
 
-/* Рамка: SVG из Figma (--asset-lantern-frame) или процедурная «стрела» по токенам. */
-.lantern__frame {
+/* Свет на исходе: рамка со щупальцами прорастает от кольца к концам. */
+.lantern.is-low {
+  --grow: 1;
+  animation: lantern-shudder var(--motion-slow) var(--motion-ease-in-out) var(--motion-lantern-grow) 1;
+}
+
+/* Канал: дорожка и заливка — по маске пустого канала рамки; без картинок — процедурная «стрела». */
+.lantern__channel {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: calc((var(--channel-y) - var(--channel-h)) * 100%);
+  height: calc(var(--channel-h) * 200%);
   background: var(--color-lantern-track);
   clip-path: polygon(0 50%, 5% 0, 95% 0, 100% 50%, 95% 100%, 5% 100%);
 }
 
-.lantern.has-frame .lantern__frame {
-  background: var(--asset-lantern-frame) center / 100% 100% no-repeat;
+.lantern.has-frame .lantern__channel {
+  top: 0;
+  height: 100%;
   clip-path: none;
-}
-
-.lantern__track {
-  position: absolute;
-  inset: calc(10 * var(--u)) calc(48 * var(--u));
-  overflow: hidden;
+  mask: var(--asset-lantern-mask) center / 100% 100% no-repeat;
 }
 
 .lantern__fill {
-  height: 100%;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--fill-from) * 100%);
+  width: calc((var(--fill-to) - var(--fill-from)) * 100%);
   background: linear-gradient(90deg, var(--color-lantern-from), var(--color-lantern-to));
   transform-origin: left center;
   transition: transform var(--motion-base) linear;
 }
 
-.lantern__icon {
+/* Рамки: обычная тает там, где прошёл край щупалец; «на исходе» проступает от кольца (мягкий край). */
+.lantern__frame {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -55%;
-  width: calc(176 * var(--u));
-  height: calc(196 * var(--u));
+  inset: 0;
   pointer-events: none;
 }
 
-.lantern__icon.icon--missing {
-  width: calc(64 * var(--u));
-  height: calc(64 * var(--u));
-  translate: -50% -50%;
+.lantern.has-frame .lantern__frame {
+  background: var(--asset-lantern-frame) center / 100% 100% no-repeat;
+  mask-image: radial-gradient(
+    ellipse calc(var(--grow) * 38%) 160% at calc(var(--ring-x) * 100%) calc(var(--channel-y) * 100%),
+    transparent 72%,
+    var(--color-lantern-track) 100%
+  );
 }
 
-.lantern.is-out .lantern__fill {
+.lantern__frame--low {
+  display: none;
+}
+
+.lantern.has-frame.has-low-frame .lantern__frame--low {
+  display: block;
+  background: var(--asset-lantern-frame-low) center / 100% 100% no-repeat;
+  mask-image: radial-gradient(
+    ellipse calc(var(--grow) * 38%) 160% at calc(var(--ring-x) * 100%) calc(var(--channel-y) * 100%),
+    var(--color-lantern-track) 72%,
+    transparent 100%
+  );
+}
+
+/* Фонарь в кольце: стекло — на оси канала, ушко — у верхнего шипа. */
+.lantern__lamp {
+  position: absolute;
+  left: calc(var(--ring-x) * 100%);
+  top: calc(var(--channel-y) * 100%);
+  height: calc(var(--lamp-h) * 100%);
+  aspect-ratio: var(--lamp-aspect);
+  translate: -50% calc(-1 * var(--glass-mid) * 100%);
+  pointer-events: none;
+}
+
+.lantern__icon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lantern__icon.icon--missing {
+  inset: 25%;
+  width: 50%;
+  height: 50%;
+}
+
+/*
+ * Ореол — за рамкой (первый слой полосы): тёплый свет на воде вокруг фонаря; кольцо и рамка поверх него не
+ * освещаются (решение автора 2026-12-11). Слабеет вместе с огнём, дрожит вместе с ним.
+ */
+.lantern__glow {
+  position: absolute;
+  left: calc(var(--ring-x) * 100%);
+  top: calc(var(--channel-y) * 100%);
+  width: calc(64% * var(--flame));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  /* Рассеянный: без яркого пятна, свет плавно тает далеко от фонаря (решение автора 2026-12-11). */
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-lantern-glow) 65%, transparent) 0%,
+    color-mix(in srgb, var(--color-lantern-to) 50%, transparent) 12%,
+    color-mix(in srgb, var(--color-lantern-to) 32%, transparent) 24%,
+    color-mix(in srgb, var(--color-lantern-to) 17%, transparent) 38%,
+    color-mix(in srgb, var(--color-lantern-from) 7%, transparent) 54%,
+    color-mix(in srgb, var(--color-lantern-from) 2%, transparent) 64%,
+    transparent 72%
+  );
+  opacity: calc(0.85 * var(--flame) * var(--flick));
+  pointer-events: none;
+}
+
+/*
+ * Свет внутри фонаря: только в стёклах (маска). Полупрозрачный, как на референсе: сквозь свет видно стекло и раму;
+ * чем слабее огонь, тем прозрачнее (решение автора 2026-12-11).
+ */
+.lantern__light,
+.lantern__fire {
+  position: absolute;
+  inset: 0;
   opacity: 0;
 }
 
-/* Мало света — полоса и фонарь тревожно, но медленно «дышат». */
-.lantern.is-low .lantern__fill {
-  animation: lantern-low 1.4s var(--motion-ease-in-out) infinite;
+.lantern.has-glass .lantern__light {
+  opacity: calc((0.12 + 0.68 * var(--flame) * var(--flame)) * var(--flick));
+  mask: var(--asset-lantern-glass) center / 100% 100% no-repeat;
 }
 
-.lantern.is-low .lantern__icon {
-  animation: lantern-icon-low 1.4s var(--motion-ease-in-out) infinite;
+/* Огонь — за стеклом (та же маска: стойки фонаря его заслоняют), яркий независимо от прозрачности света. */
+.lantern.has-glass .lantern__fire {
+  opacity: 1;
+  mask: var(--asset-lantern-glass) center / 100% 100% no-repeat;
+}
+
+/* Тёплый свет в стекле: жёлтый вокруг огня (решение автора 2026-12-11), к краям стёкол — оранжевый и медный. */
+.lantern__glass-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse calc(38% * var(--flame) + 18%) calc(16% * var(--flame) + 8%) at calc(var(--flame-x) * 100%) calc(var(--glass-mid) * 100%),
+      var(--color-lantern-glow) 0%,
+      var(--color-lantern-to) 32%,
+      var(--color-flame-ember) 70%,
+      transparent 100%
+    ),
+    var(--color-lantern-from);
+}
+
+/* Огонь: по центру фонаря, растёт от фитиля; размер — по остатку света (--flame); форма живёт в flame.ts. */
+.lantern__flame {
+  position: absolute;
+  left: calc(var(--flame-x) * 100%);
+  top: calc(var(--wick-y) * 100%);
+  height: calc(var(--flame-h) * 100%);
+  aspect-ratio: 1 / 2;
+  translate: -50% -93%;
+  transform: scale(var(--flame));
+  transform-origin: 50% 93%;
+  overflow: visible;
+  transition: transform var(--motion-slower) var(--motion-ease);
+}
+
+/* Отсвет огня на металле фонаря (по силуэту картинки): тёплые края рамы у стекла, как на референсе. */
+.lantern__warm {
+  position: absolute;
+  inset: 0;
+  mask: var(--asset-lantern) center / 100% 100% no-repeat;
+  background: radial-gradient(ellipse 70% 30% at 50% calc(var(--glass-mid) * 100%), var(--color-lantern-to) 0%, transparent 100%);
+  mix-blend-mode: overlay;
+  opacity: calc(0.85 * var(--flame) * var(--flick));
+}
+
+/* Цвета огня — токены (стопы градиентов flame.ts). */
+.fs-halo {
+  stop-color: var(--color-lantern-glow);
+  stop-opacity: 0.55;
+}
+.fs-clear {
+  stop-color: var(--color-lantern-glow);
+  stop-opacity: 0;
+}
+.fs-orange {
+  stop-color: var(--color-lantern-to);
+}
+.fs-orange-clear {
+  stop-color: var(--color-lantern-to);
+  stop-opacity: 0;
+}
+.fs-ember {
+  stop-color: var(--color-flame-ember);
+  stop-opacity: 0.9;
+}
+.fs-ember-clear {
+  stop-color: var(--color-flame-ember);
+  stop-opacity: 0;
+}
+.fs-gold {
+  stop-color: var(--color-lantern-glow);
+}
+.fs-gold-clear {
+  stop-color: var(--color-lantern-glow);
+  stop-opacity: 0;
+}
+.fs-core {
+  stop-color: var(--color-flame-core);
+}
+.fs-base {
+  stop-color: var(--color-flame-base);
+  stop-opacity: 0.7;
+}
+.fs-base-clear {
+  stop-color: var(--color-flame-base);
+  stop-opacity: 0;
+}
+.fs-core-soft {
+  stop-color: var(--color-flame-core);
+  stop-opacity: 0.75;
+}
+.fs-dark {
+  stop-color: var(--color-lantern-from);
+  stop-opacity: 0.55;
+}
+.fs-dark-clear {
+  stop-color: var(--color-lantern-from);
+  stop-opacity: 0;
+}
+
+/* Тело и сердцевина огня складываются со светом — огонь светится, а не лежит плоской заливкой. */
+.fl-add {
+  mix-blend-mode: screen;
+}
+
+.fl-wick {
+  fill: none;
+  stroke: var(--color-lantern-track);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.fl-ember {
+  fill: var(--color-flame-ember);
+}
+
+.lantern.is-out .lantern__fill,
+.lantern.is-out .lantern__light,
+.lantern.is-out .lantern__flame,
+.lantern.is-out .lantern__warm,
+.lantern.is-out .lantern__glow {
+  opacity: 0;
+}
+
+/* Мало света — полоса тревожно, но медленно «дышит». */
+.lantern.is-low .lantern__fill {
+  animation: lantern-low 1.4s var(--motion-ease-in-out) infinite;
 }
 
 @keyframes lantern-low {
@@ -839,9 +1062,23 @@ button {
   }
 }
 
-@keyframes lantern-icon-low {
-  50% {
-    filter: brightness(0.6);
+/* Щупальца проросли — короткая дрожь всей полосы. */
+@keyframes lantern-shudder {
+  20% {
+    transform: translateX(calc(-2 * var(--u)));
+  }
+  45% {
+    transform: translateX(calc(2 * var(--u)));
+  }
+  70% {
+    transform: translateX(calc(-1 * var(--u)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lantern.is-low,
+  .lantern.is-low .lantern__fill {
+    animation: none;
   }
 }
 

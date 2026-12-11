@@ -37,6 +37,8 @@ export type AssetEntry =
       facing?: number;
       /** Размер объекта в мире, px по длинной стороне (картинку любого размера сцена масштабирует под него). */
       worldSize?: number;
+      /** Где на картинке огонь (доли ширины и высоты): оттуда светит свет в мире. */
+      glow?: { x: number; y: number };
     }
   | {
       kind: 'spritesheet';
@@ -76,20 +78,32 @@ export const MANIFEST = {
     worldSize: 230,
     placeholder: { width: 230, height: 110, label: 'Лодка', style: 'boat' },
   },
-  // Причал (экспорт автора 2026-12-11): нарисован горизонтально, конец с фонарём — справа (facing 0). В мире повёрнут
-  // пирсом в море: фонарь — на конце в море (решение автора 2026-12-11). worldSize = BALANCE.world.pierLength.
-  'world.dock': {
+  // Пирс — продолжение схода с картинки острова (решение автора 2026-12-11: только этот причал, удлинённый).
+  // Части нарезаны из картинки острова: python scripts/make-pier.py assets/source/world/island1.png. Масштаб — как у
+  // острова; доски повторяются вниз (ось — на юг) до длины BALANCE.world.pierLength, внизу — конец с фонарём.
+  /** Полоса досок для повтора (обычная + отражённая). */
+  'world.pier.planks': {
     kind: 'image',
-    file: 'world/dock1.webp',
-    facing: 0,
-    worldSize: 460,
-    placeholder: { width: 460, height: 276, label: 'Причал', style: 'dock' },
+    file: 'world/pier-planks.webp',
+    placeholder: { width: 200, height: 70, label: 'Доски', style: 'dock' },
   },
+  /** Конец пирса со столбиками и фонарём; glow — огонь фонаря (там же центр света). */
+  'world.pier.end': {
+    kind: 'image',
+    file: 'world/pier-end.webp',
+    glow: { x: 0.754, y: 0.462 },
+    placeholder: { width: 244, height: 124, label: 'Конец пирса', style: 'dock' },
+  },
+  // Остров с деревней (автор, 2026-12-11; сгенерирован по иллюстрации деревни): вид сверху, деревянный сход к воде —
+  // внизу по центру (к нему примыкает пирс). Фон вырезан: python scripts/cutout-chroma.py assets/source/world/island.jpeg
+  // assets/source/world/island1.png, затем optimize-image.py --quality 92.
+  // Берег и сход сняты с картинки: python scripts/make-island-shape.py assets/source/world/island1.png
+  // src/content/island.ts — ЗАМЕНИЛ КАРТИНКУ, ПЕРЕЗАПУСТИ (иначе берег не совпадёт). worldSize = BALANCE.world.islandSize.
   'world.island': {
     kind: 'image',
-    file: null,
-    worldSize: 1500,
-    placeholder: { width: 1500, height: 1500, label: 'Остров', style: 'island' },
+    file: 'world/island1.webp',
+    worldSize: 2000,
+    placeholder: { width: 2000, height: 2000, label: 'Остров', style: 'island' },
   },
   'world.rock': { kind: 'image', file: null, placeholder: { width: 256, height: 256, label: 'Скала', style: 'rock' } },
   'world.wreck': { kind: 'image', file: null, placeholder: { width: 256, height: 256, label: 'Обломки', style: 'wreck' } },
@@ -143,10 +157,18 @@ export const MANIFEST = {
   // Иконка ЛКМ (подсказка вываживания) — экспорт автора; пока зеркальная копия иконки ПКМ.
   'ui.icon.mouse-lmb': { kind: 'svg', file: null, fallback: { id: 'ui.icon.mouse-rmb', mirror: true } },
   // Экспорт автора (п. 3.1). Пока файлов нет — процедурные заглушки по токенам (styles.css).
-  /** Фонарь над полосой света (PNG с прозрачностью, ≈ 176×196). */
-  'ui.icon.lantern': ui(null),
-  /** Рамка полосы света со стрелками-концами (без заливки), 722×40. */
-  'ui.lantern.frame': ui(null),
+  // Полоса фонаря (автор, 2026-12-11; сгенерировано по экранам игры): фон вырезан cutout-chroma.py, рамки совмещены
+  // по оси канала и маска канала — scripts/make-lantern-ui.py (печатает геометрию для src/ui/components/lanternBar.ts).
+  /** Фонарь без огня (огонь и свечение рисует код). */
+  'ui.icon.lantern': ui('ui/lantern/lantern.webp'),
+  /** Рамка полосы света: обычная — кольцо с шипами, канал пустой. */
+  'ui.lantern.frame': ui('ui/lantern/frame.webp'),
+  /** Рамка «свет на исходе» — щупальца и руны; та же геометрия, что у обычной. */
+  'ui.lantern.frame.low': ui('ui/lantern/frame-low.webp'),
+  /** Маска пустого канала рамки (с концами-стрелками и полосой сквозь кольцо): под ней дорожка и заливка. */
+  'ui.lantern.mask': ui('ui/lantern/frame-mask.webp'),
+  /** Маска стёкол фонаря: под ней светится стекло и горит огонь (металл рамы — сверху). */
+  'ui.lantern.glass': ui('ui/lantern/lantern-glass.webp'),
   /** Деревянная панель трюма без клеток (460×656). */
   'ui.hold.wood': ui(null),
   /** Клетка трюма (64×64). */

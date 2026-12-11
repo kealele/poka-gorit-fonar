@@ -3,6 +3,7 @@ import { FIGURES } from './figures';
 import { FINDINGS } from './findings';
 import { FISH } from './fish';
 import { HOLDS } from './holds';
+import { ISLAND } from './island';
 import { ORDERS } from './orders';
 import { PLACES } from './places';
 import { UPGRADES } from './upgrades';
@@ -17,6 +18,7 @@ export const CONTENT: GameContent = {
   findings: FINDINGS,
   orders: ORDERS,
   places: PLACES,
+  island: ISLAND,
   holds: HOLDS,
 };
 

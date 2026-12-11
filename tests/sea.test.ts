@@ -8,11 +8,11 @@ import { fitPath } from '../src/core/gesture/contour';
 import { GameModel } from '../src/core/model/game';
 import { Fight } from '../src/core/reel/fight';
 import { mulberry32 } from '../src/core/util/rng';
-import { dist } from '../src/core/world/geometry';
+import { closestOnPolygon, dist, insidePolygon } from '../src/core/world/geometry';
 import { World } from '../src/core/world/world';
 import { testDeps } from './helpers';
 
-const world = () => new World(BALANCE, CONTENT.zones, CONTENT.findings, CONTENT.places);
+const world = () => new World(BALANCE, CONTENT.zones, CONTENT.findings, CONTENT.places, CONTENT.island);
 
 /** Модель на настоящем контенте: Мелководье открыто, остальные зоны закрыты (улучшений пока нет). */
 function makeModel(seed = 1) {
@@ -36,8 +36,11 @@ describe('Мир моря', () => {
   it('остров в центре, причал к югу, зоны — кольца по времени хода (~40 с / ~90 с), за Туманом стена', () => {
     const w = world();
     expect(w.island).toMatchObject({ x: 0, y: 0 });
-    expect(w.dock.x).toBe(0);
+    expect(Math.abs(w.dock.x)).toBeLessThan(20);
     expect(w.dock.y).toBeGreaterThan(w.island.r);
+    // Остров — по картинке: размер из баланса, берег вписан в картинку.
+    expect(w.islandSize).toBe(BALANCE.world.islandSize);
+    expect(w.island.r).toBeLessThanOrEqual((w.islandSize / 2) * Math.SQRT2);
     expect(w.rings.map((r) => r.zone.id)).toEqual(['shallows', 'big-water', 'fog']);
     const v = BALANCE.boat.maxSpeed;
     expect(w.rings[0]?.outer).toBeCloseTo(w.dock.y + BALANCE.world.zoneSeconds[0] * v);
@@ -79,24 +82,26 @@ describe('Мир моря', () => {
   it('причал — пирс от берега в море: лодка упирается в бок и в конец, стартует у конца пирса', () => {
     const w = world();
     const r = BALANCE.boat.radius;
-    // Пирс начинается у берега и заканчивается точкой причала.
-    expect(w.pier.y - w.pier.length / 2).toBeLessThan(w.island.r);
+    // Пирс начинается у схода острова (на берегу) и заканчивается точкой причала.
+    const landing = { x: w.pier.x, y: w.pier.y - w.pier.length / 2 };
+    expect(landing.y).toBeCloseTo(CONTENT.island.landing[1] * w.islandSize);
+    expect(dist(landing, closestOnPolygon(landing, w.shore))).toBeLessThan(10);
     expect(w.pier.y + w.pier.length / 2).toBeCloseTo(w.dock.y);
     // Сбоку: лодка вплотную к борту пирса выталкивается наружу, скорость внутрь гасится.
-    const side = { x: w.pier.width / 2 + r - 10, y: w.pier.y };
+    const side = { x: w.pier.x + w.pier.width / 2 + r - 10, y: w.pier.y + 100 };
     const vel = { x: -120, y: 0 };
     const hit = w.resolve(side, vel, r, w.edgeRadius, 'edge');
     expect(hit?.kind).toBe('dock');
-    expect(side.x).toBeCloseTo(w.pier.width / 2 + r);
+    expect(side.x).toBeCloseTo(w.pier.x + w.pier.width / 2 + r);
     expect(vel.x).toBeCloseTo(0);
     // С конца в море.
-    const tip = { x: 0, y: w.dock.y + r - 5 };
+    const tip = { x: w.dock.x, y: w.dock.y + r - 5 };
     expect(w.resolve(tip, { x: 0, y: -100 }, r, w.edgeRadius, 'edge')?.kind).toBe('dock');
     expect(tip.y).toBeCloseTo(w.dock.y + r);
     // Внутри пирса — наружу через ближайшую сторону.
-    const inside = { x: 20, y: w.pier.y };
+    const inside = { x: w.pier.x + 20, y: w.pier.y + 100 };
     w.resolve(inside, { x: 0, y: 0 }, r, w.edgeRadius, 'edge');
-    expect(inside.x).toBeCloseTo(w.pier.width / 2 + r);
+    expect(inside.x).toBeCloseTo(w.pier.x + w.pier.width / 2 + r);
     // Старт — у конца пирса, без столкновения.
     const start = w.startPose();
     expect(w.resolve({ ...start }, { x: 0, y: 0 }, r, w.edgeRadius, 'edge')).toBeNull();
@@ -138,12 +143,35 @@ describe('Лодка', () => {
       if (c && c.kind === 'island') hit = Math.max(hit, c.impact);
     }
     expect(hit).toBeGreaterThan(0);
-    expect(dist(boat, w.island)).toBeGreaterThanOrEqual(w.island.r + BALANCE.boat.radius - 0.01);
+    // Остановилась у нарисованного берега: не на острове и не ближе радиуса лодки к берегу.
+    expect(insidePolygon(boat, w.shore)).toBe(false);
+    expect(dist(boat, closestOnPolygon(boat, w.shore))).toBeGreaterThanOrEqual(BALANCE.boat.radius - 0.5);
+    expect(dist(boat, w.island)).toBeLessThan(w.island.r + BALANCE.boat.radius);
 
     const rock = w.hazards[0]!;
     boat.place(rock.x - rock.r - 200, rock.y, 0);
     for (let i = 0; i < 60; i++) boat.step(0.05, { x: 1, y: 0 }, w, opts(w));
     expect(dist(boat, rock)).toBeGreaterThanOrEqual(rock.r + BALANCE.boat.radius - 0.01);
+  });
+
+  it('берег по контуру картинки: с любой стороны лодка не заезжает на сушу; суша — не открытая вода', () => {
+    const w = world();
+    const r = BALANCE.boat.radius;
+    for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * Math.PI * 2;
+      const boat = new Boat(BALANCE);
+      boat.place(Math.cos(a) * (w.island.r + 300), Math.sin(a) * (w.island.r + 300), a + Math.PI);
+      for (let i = 0; i < 200; i++) {
+        boat.step(0.05, { x: -Math.cos(a), y: -Math.sin(a) }, w, opts(w));
+        expect(insidePolygon(boat, w.shore)).toBe(false);
+      }
+      expect(dist(boat, closestOnPolygon(boat, w.shore))).toBeGreaterThanOrEqual(r - 0.5);
+    }
+    // Мыс далеко от центра (дальше старого круга) — суша; вода рядом с ним — открыта.
+    const far = w.shore.reduce((m, p) => (Math.hypot(p.x, p.y) > Math.hypot(m.x, m.y) ? p : m));
+    const inward = { x: far.x * 0.95, y: far.y * 0.95 };
+    expect(w.isOpenWater(inward)).toBe(false);
+    expect(w.isOpenWater({ x: far.x * 1.2, y: far.y * 1.2 })).toBe(true);
   });
 
   it('закрытая зона: мягко тормозит у границы и не пересекает её', () => {

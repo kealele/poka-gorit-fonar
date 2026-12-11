@@ -1,9 +1,10 @@
 import type { Balance } from '../balance';
-import type { FindingDef, PlaceDef, ZoneDef } from '../content/types';
-import { type Circle, dist, hash01, type Vec } from './geometry';
+import type { FindingDef, IslandDef, PlaceDef, ZoneDef } from '../content/types';
+import { type Circle, closestOnPolygon, dist, hash01, insidePolygon, type Vec } from './geometry';
 
 /**
- * Мир моря (game-concept.md, 5.1–5.6): остров в центре (0, 0), причал — пирс к югу, зоны — кольца вокруг острова
+ * Мир моря (game-concept.md, 5.1–5.6): остров в центре (0, 0) — берег по контуру картинки острова, причал — пирс
+ * от схода острова на юг, зоны — кольца вокруг острова
  * (решение автора 2026-12-09), за Туманом — стена тумана. Скалы и обломки расставляются детерминированно
  * (одинаково на всех устройствах и при каждом запуске). Без Phaser: сцена только рисует то, что здесь описано.
  */
@@ -56,7 +57,12 @@ export interface Contact {
 }
 
 export class World {
+  /** Описанный круг острова: центр (0, 0), r — самая дальняя точка берега (для расстановки и быстрых проверок). */
   readonly island: Circle;
+  /** Размер картинки острова в мире по длинной стороне, px (сцена масштабирует картинку под него). */
+  readonly islandSize: number;
+  /** Берег — граница столкновений, px мира (замкнутый многоугольник, снят с картинки острова). */
+  readonly shore: readonly Vec[];
   /** Точка причала — конец пирса в море: указатель, зона возвращения, отсчёт зон. */
   readonly dock: Vec;
   readonly pier: Pier;
@@ -72,12 +78,18 @@ export class World {
     private readonly b: Balance,
     zones: readonly ZoneDef[],
     findings: readonly FindingDef[] = [],
-    places: readonly PlaceDef[] = [],
+    places: readonly PlaceDef[],
+    islandDef: IslandDef,
   ) {
     const w = b.world;
-    this.island = { x: 0, y: 0, r: w.islandRadius };
-    this.dock = { x: 0, y: w.islandRadius + w.dockOffset };
-    this.pier = { x: 0, y: this.dock.y - w.pierLength / 2, length: w.pierLength, width: w.pierWidth, angle: Math.PI / 2 };
+    const size = w.islandSize;
+    this.islandSize = size;
+    this.shore = islandDef.shore.map(([x, y]) => ({ x: x * size, y: y * size }));
+    this.island = { x: 0, y: 0, r: Math.max(...this.shore.map((p) => Math.hypot(p.x, p.y))) };
+    // Пирс — от схода острова на юг; его конец в море — точка причала.
+    const landing = { x: islandDef.landing[0] * size, y: islandDef.landing[1] * size };
+    this.dock = { x: landing.x, y: landing.y + w.pierLength };
+    this.pier = { x: landing.x, y: landing.y + w.pierLength / 2, length: w.pierLength, width: w.pierWidth, angle: Math.PI / 2 };
     const start = this.dock.y;
     const speed = b.boat.maxSpeed;
     const ordered = [...zones].sort((a, z) => a.order - z.order);
@@ -162,7 +174,7 @@ export class World {
 
   /** Свободна ли точка (для всплесков и находок): не на острове, не в скале, не за стеной. */
   isOpenWater(p: Vec, margin = 0): boolean {
-    if (dist(p, this.island) < this.island.r + margin) return false;
+    if (this.onShore(p, margin)) return false;
     if (this.radiusOf(p) > this.edgeRadius - margin) return false;
     return !this.hazardsNear(p, margin + 200).some((h) => dist(p, h) < h.r + margin);
   }
@@ -176,9 +188,16 @@ export class World {
     const keep = (c: Contact) => {
       if (!best || c.impact > best.impact) best = c;
     };
-    // Остров — круг, лодка снаружи.
-    pushOut(pos, vel, this.island, radius, (c) => keep({ ...c, kind: 'island' }));
-    pushOutBox(pos, vel, this.pier, radius, (c) => keep({ ...c, kind: 'dock' }));
+    // Остров — по контуру берега, пирс — прямоугольник; лодка снаружи. Несколько проходов по очереди: во внутренних
+    // углах (берег + берег, берег + пирс) одна сторона выталкивает лодку в другую.
+    for (let i = 0; i < 8; i++) {
+      let touched = this.pushOutShore(pos, vel, radius, (c) => keep({ ...c, kind: 'island' }));
+      pushOutBox(pos, vel, this.pier, radius, (c) => {
+        touched = true;
+        keep({ ...c, kind: 'dock' });
+      });
+      if (!touched) break;
+    }
     for (const h of this.hazardsNear(pos, radius + 200))
       pushOut(pos, vel, h, radius, (c) => keep({ ...c, kind: 'hazard', hazardId: h.id }));
     // Внешняя граница — лодка внутри круга.
@@ -197,6 +216,40 @@ export class World {
       keep({ nx, ny, impact: Math.max(0, impact), kind: limitKind });
     }
     return best;
+  }
+
+  /** Точка на острове или ближе margin к берегу. */
+  onShore(p: Vec, margin = 0): boolean {
+    if (dist(p, this.island) > this.island.r + margin) return false;
+    return insidePolygon(p, this.shore) || dist(p, closestOnPolygon(p, this.shore)) < margin;
+  }
+
+  /** Вытолкнуть круг из острова: к ближайшей точке берега, наружу. Возвращает, был ли контакт. */
+  private pushOutShore(pos: Vec, vel: Vec, radius: number, onHit: (c: Omit<Contact, 'kind'>) => void): boolean {
+    if (dist(pos, this.island) > this.island.r + radius) return false;
+    const inside = insidePolygon(pos, this.shore);
+    const q = closestOnPolygon(pos, this.shore);
+    const d = dist(pos, q);
+    if (!inside && d >= radius) return false;
+    let nx: number;
+    let ny: number;
+    if (d > 1e-6) {
+      nx = ((pos.x - q.x) / d) * (inside ? -1 : 1);
+      ny = ((pos.y - q.y) / d) * (inside ? -1 : 1);
+    } else {
+      const r = Math.hypot(pos.x - this.island.x, pos.y - this.island.y) || 1;
+      nx = (pos.x - this.island.x) / r;
+      ny = (pos.y - this.island.y) / r;
+    }
+    pos.x = q.x + nx * radius;
+    pos.y = q.y + ny * radius;
+    const impact = -(vel.x * nx + vel.y * ny);
+    if (impact > 0) {
+      vel.x += impact * nx;
+      vel.y += impact * ny;
+    }
+    onHit({ nx, ny, impact: Math.max(0, impact) });
+    return true;
   }
 
   // ---------- Генерация ----------

@@ -24,6 +24,14 @@ description: "Заменить или добавить картинку/икон
   сцены создают объекты через `makeVisual()` (`src/game/view/visual.ts`), анимация заиграет сама.
 - **Лимит телефонов:** картинка ≤ 4096 px по стороне (тест `tests/assets.test.ts`). Большие оригиналы — в `assets/source/`
   (в сборку не идут), в игру — уменьшенная копия: `python scripts/optimize-image.py assets/source/X.png assets/world/X.webp --max 2048`.
+- **Картинка из генератора на однотонном фоне** (прозрачности нет): `python scripts/cutout-chroma.py src.jpeg dst.png`
+  (по умолчанию маджента `#FF00FF`): мягкий край, кайма фона убрана, мусор вне объекта удалён. Проверить край крупным
+  планом на тёмной воде.
+- **Остров и причал** (`world.island`, `world.pier.planks`, `world.pier.end`): причал — сход с картинки острова,
+  нарезанный `scripts/make-pier.py` (остров без конца схода + полоса досок + конец с фонарём; `glow` в реестре — огонь,
+  оттуда светит `dockLamp`). Берег — граница столкновений — снят с картинки: после замены перезапусти
+  `python scripts/make-island-shape.py assets/source/world/island1-cut.png src/content/island.ts` (+ `npx biome format --write`),
+  иначе лодка будет заезжать на сушу. Размеры — `BALANCE.world.islandSize`, `pierLength`, `pierWidth`. Полная цепочка — CLAUDE.md.
 - `assets/figma-screens/` — только справочные экспорты экранов, игра их не использует.
 - Figma MCP: лимит ~6 запросов в месяц — сначала смотреть экспорт, недостающее просить автора экспортировать (PNG/SVG).
 

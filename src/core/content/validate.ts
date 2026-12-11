@@ -62,6 +62,10 @@ export function validateContent(c: GameContent): string[] {
     for (const item of o.fish ?? []) if (!fish.has(item.fishId)) errors.push(`order ${o.id}: неизвестная рыба «${item.fishId}»`);
     if (o.findingId && !findings.has(o.findingId)) errors.push(`order ${o.id}: неизвестная находка «${o.findingId}»`);
   }
+  if (c.island.shore.length < 3) errors.push('island: в контуре берега меньше 3 точек');
+  const outside = (v: number) => !(Math.abs(v) <= 0.5);
+  if ([...c.island.shore.flat(), ...c.island.landing].some(outside))
+    errors.push('island: координаты берега и схода — в пределах картинки (−0.5…0.5)');
   if (!c.holds.start) errors.push('holds: нет стартовой формы трюма «start»');
   for (const [id, shape] of Object.entries(c.holds)) errors.push(...shapeErrors(`holds.${id}`, shape));
   return errors;

@@ -63,7 +63,7 @@ export class GameModel implements SeaHost {
       this.save.hold = { items: this.hold.items.map(({ fishId, price, x, y, rot }) => ({ fishId, price, x, y, rot })) };
       this.persist();
     });
-    this.world = new World(balance, content.zones, content.findings, content.places);
+    this.world = new World(balance, content.zones, content.findings, content.places, content.island);
     this.sea = new Sea(this);
   }
 
