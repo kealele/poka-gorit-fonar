@@ -5,7 +5,7 @@ import { hex, TOKENS } from '@ui/tokens';
 import * as Phaser from 'phaser';
 import { assetEntry } from '../../assets/registry';
 import { type AnimConfig, pick } from '../anim/config';
-import { FX_RING_RADIUS, FX_TEXTURES } from '../anim/director';
+import { FX_RING_RADIUS, FX_SOFT_SIZE, FX_TEXTURES } from '../anim/director';
 import { DEPTH } from './boatView';
 import { makeVisual } from './visual';
 
@@ -40,8 +40,13 @@ export class SeaObjects {
     const w = model.world;
     const island = makeVisual(scene, 'world.island', w.island.x, w.island.y).setDepth(DEPTH.island);
     fitTo(island, 'world.island');
-    const dock = makeVisual(scene, 'world.dock', w.dock.x, w.dock.y).setDepth(DEPTH.dock);
-    fitTo(dock, 'world.dock');
+    // Причал — пирс от берега в море: картинка по оси пирса (facing — куда на картинке смотрит конец в море).
+    const pier = w.pier;
+    const dockEntry = assetEntry('world.dock');
+    const dockFacing = ((dockEntry?.kind === 'image' ? dockEntry.facing : 0) ?? 0) * (Math.PI / 180);
+    const dock = makeVisual(scene, 'world.dock', pier.x, pier.y).setDepth(DEPTH.dock);
+    dock.setRotation(pier.angle - dockFacing);
+    fitTo(dock, 'world.dock', pier.length);
     this.ripple(w.dock.x, w.dock.y, 170);
 
     this.specks = scene.add.particles(0, 0, FX_TEXTURES.dot, {
@@ -244,10 +249,10 @@ class SpotView {
     const c = cfg().fishSpot;
     const foam = hex(TOKENS.color.foam);
     this.glow = scene.add
-      .image(0, 0, FX_TEXTURES.dot)
+      .image(0, 0, FX_TEXTURES.soft)
       .setTint(hex(TOKENS.color.glow))
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setScale((s.r * 1.6) / 8)
+      .setScale((s.r * 1.6 * 2) / FX_SOFT_SIZE)
       .setAlpha(0);
     const rings = [0, 1, 2].map((i) => {
       const ring = scene.add.image(0, 0, FX_TEXTURES.ring).setTint(foam).setAlpha(0);

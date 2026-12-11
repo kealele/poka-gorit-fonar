@@ -61,6 +61,8 @@ export interface GameEvents {
   'reel:stroke': { grade: StrokeGrade; accuracy: number; result: number; figureId: string };
   /** Удар по рыбе. strength 0..1 — сила для импакта; hpFraction — сколько HP осталось (для анимации без HUD). */
   'fish:hit': { damage: number; strength: number; hpFraction: number };
+  /** Промах: рыба отдохнула и восстановила силы (HP на одну фигуру). */
+  'fish:recovered': { heal: number; hpFraction: number };
   /** Рыба поймана (HP = 0) → окно улова. */
   'fish:caught': { fishId: string; price: number };
   /** Рыба сорвалась (кончился таймер вываживания или погас свет). */

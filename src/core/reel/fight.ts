@@ -16,6 +16,8 @@ export interface StrikeResult {
   hpFraction: number;
   /** Рыба поймана этим ударом. */
   caught: boolean;
+  /** Промах: сколько HP рыба восстановила (0 — не промах или уже полная). */
+  healed: number;
 }
 
 /**
@@ -72,7 +74,8 @@ export class Fight {
 
   /**
    * Штрих по текущей фигуре. stroke и contour — в одних координатах (контур уже вписан на экране).
-   * Ниже порога точности — промах: урона нет, сразу новая фигура.
+   * Ниже порога точности — промах: урона нет, новая фигура, а рыба восстанавливает HP на одну фигуру
+   * (решение автора 2026-12-11 — против перебора фигур).
    */
   strike(stroke: readonly Point[], contour: readonly Point[], rodDamage: number): StrikeResult {
     const cfg = this.b.reel.scoring;
@@ -83,11 +86,17 @@ export class Fight {
     const grade = gradeOf(score, this.b.reel.grades);
     const damage = score.counted ? rodDamage * score.result : 0;
     const figureId = this.figureId;
+    const before = this.hp;
     this.hp = Math.max(0, this.hp - damage);
+    if (!score.counted) {
+      const heal = rodDamage * this.b.reel.referenceResult * this.b.reel.missHealFigures;
+      this.hp = Math.min(this.hpMax, this.hp + heal);
+    }
+    const healed = Math.max(0, this.hp - before);
     this.strokes++;
     const caught = this.hp <= 0;
     if (!caught) this.figureId = this.pick(figureId);
-    return { figureId, score, grade, damage, hpFraction: this.hpFraction, caught };
+    return { figureId, score, grade, damage, hpFraction: this.hpFraction, caught, healed };
   }
 
   /** Следующая фигура — случайная из пула, не та же, что только что (если в пуле больше одной). */

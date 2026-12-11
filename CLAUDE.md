@@ -23,6 +23,7 @@
 |---|---|
 | Иллюстрации 30 рыб | `assets/fish/` - WebP 658×380 (1,3 МБ), имя `Property 1=NN — Название 1.webp` (в коде - только по ID `fish.<id>`); оригиналы PNG - `assets/source/fish/` (в сборку не идут) |
 | Текстура моря | `assets/world/water-tile.webp` - бесшовный тайл 1024 (`scripts/make-water-tile.py`), оживляется шейдером; оригинал - `assets/source/water.png` (в сборку не идёт) |
+| Лодка и причал | `assets/world/boat1.webp` (нос вправо), `assets/world/dock1.webp` (в мире - пирсом в море) - WebP из оригиналов PNG `assets/source/world/` (`scripts/optimize-image.py --quality 92`) |
 | Шрифт | `assets/fonts/` - Greengoth Regular (лицензия на веб подтверждена автором 2026-12-08). Expanded лежит там же, но в дизайн-системе не используется (решение автора 2026-12-10) |
 | UI-блоки (экспорт из Figma) | `assets/ui/blocks/` - SVG: `back-*` (полупрозрачная подложка) + `front-*` (чёрная панель), иконки. Папки `zone`, `подсказка` пока пустые |
 | Экраны из Figma (экспорт PNG 1920×900) | `assets/figma-screens/` - море, заброс, вываживание, улов, трюм |

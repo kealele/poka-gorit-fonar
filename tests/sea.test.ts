@@ -76,6 +76,33 @@ describe('Мир моря', () => {
     expect(w.nearestPlace(w.dock)?.id).toBe('dock-waters');
   });
 
+  it('причал — пирс от берега в море: лодка упирается в бок и в конец, стартует у конца пирса', () => {
+    const w = world();
+    const r = BALANCE.boat.radius;
+    // Пирс начинается у берега и заканчивается точкой причала.
+    expect(w.pier.y - w.pier.length / 2).toBeLessThan(w.island.r);
+    expect(w.pier.y + w.pier.length / 2).toBeCloseTo(w.dock.y);
+    // Сбоку: лодка вплотную к борту пирса выталкивается наружу, скорость внутрь гасится.
+    const side = { x: w.pier.width / 2 + r - 10, y: w.pier.y };
+    const vel = { x: -120, y: 0 };
+    const hit = w.resolve(side, vel, r, w.edgeRadius, 'edge');
+    expect(hit?.kind).toBe('dock');
+    expect(side.x).toBeCloseTo(w.pier.width / 2 + r);
+    expect(vel.x).toBeCloseTo(0);
+    // С конца в море.
+    const tip = { x: 0, y: w.dock.y + r - 5 };
+    expect(w.resolve(tip, { x: 0, y: -100 }, r, w.edgeRadius, 'edge')?.kind).toBe('dock');
+    expect(tip.y).toBeCloseTo(w.dock.y + r);
+    // Внутри пирса — наружу через ближайшую сторону.
+    const inside = { x: 20, y: w.pier.y };
+    w.resolve(inside, { x: 0, y: 0 }, r, w.edgeRadius, 'edge');
+    expect(inside.x).toBeCloseTo(w.pier.width / 2 + r);
+    // Старт — у конца пирса, без столкновения.
+    const start = w.startPose();
+    expect(w.resolve({ ...start }, { x: 0, y: 0 }, r, w.edgeRadius, 'edge')).toBeNull();
+    expect(dist(start, w.dock)).toBeLessThan(BALANCE.world.dockRadius);
+  });
+
   it('метры до причала', () => {
     const w = world();
     expect(w.metersToDock({ x: w.dock.x, y: w.dock.y + 250 * BALANCE.world.pxPerMeter })).toBeCloseTo(250);
@@ -128,6 +155,27 @@ describe('Лодка', () => {
       boat.step(0.05, { x: 0, y: 1 }, w, { brake: false, maxRadius: limit, limitKind: 'locked', softBand: BALANCE.world.lockedSoftBand });
     expect(w.radiusOf(boat)).toBeLessThanOrEqual(limit - BALANCE.boat.radius + 0.01);
     expect(w.zoneAt(boat).id).toBe('shallows');
+  });
+});
+
+describe('Баланс вываживания (временные числа, решение автора 2026-12-11)', () => {
+  /** Сколько хороших фигур (результат referenceResult) нужно стартовой удочкой. */
+  const figuresFor = (hp: number) => Math.ceil(hp / (BALANCE.rod.baseDamage * BALANCE.reel.referenceResult) - 1e-9);
+  const zoneCounts = (zone: string) => CONTENT.fish.filter((f) => f.stats?.zone === zone).map((f) => figuresFor(f.stats!.hp));
+
+  it('Мелководье: от 2 до 10 фигур, в среднем на 4+ больше прежних ~3,5; у части рыб хватает двух', () => {
+    const c = zoneCounts('shallows');
+    expect(Math.min(...c)).toBe(2);
+    expect(Math.max(...c)).toBe(10);
+    expect(c.filter((n) => n >= 8).length).toBeGreaterThanOrEqual(3);
+    expect(c.reduce((a, b) => a + b, 0) / c.length).toBeGreaterThanOrEqual(3.5 + 4);
+  });
+
+  it('дальние зоны сложнее, время на вываживание растёт с числом фигур (≥ 2 с на фигуру)', () => {
+    const avg = (z: string) => zoneCounts(z).reduce((a, b) => a + b, 0) / 10;
+    expect(avg('big-water')).toBeGreaterThan(avg('shallows'));
+    expect(avg('fog')).toBeGreaterThan(avg('big-water'));
+    for (const f of CONTENT.fish) expect(f.stats!.reelTimeSec).toBeGreaterThanOrEqual(figuresFor(f.stats!.hp) * 2);
   });
 });
 
@@ -191,6 +239,42 @@ describe('Вываживание', () => {
     expect(r.damage).toBe(0);
     expect(f.hp).toBe(f.hpMax);
     expect(f.figureId).not.toBe(before);
+  });
+
+  it('промах наказывается: рыба восстанавливает HP на одну фигуру (не выше максимума) — перебор фигур не выгоден', () => {
+    const pike = CONTENT.fish.find((x) => x.id === 'pike') as CatchableFish;
+    const f = new Fight(pike, figures, mulberry32(3), BALANCE, null);
+    const oneFigure = 30 * BALANCE.reel.referenceResult * BALANCE.reel.missHealFigures;
+    let contour = fitPath(f.figure.path, rect);
+    f.strike(perfectStroke(contour, f.figure.speed.fastMs), contour, 30);
+    contour = fitPath(f.figure.path, rect);
+    f.strike(perfectStroke(contour, f.figure.speed.fastMs), contour, 30);
+    const hurt = f.hp;
+    contour = fitPath(f.figure.path, rect);
+    const r = f.strike(
+      contour.map((p) => ({ x: p.x + 1000, y: p.y, t: 0 })),
+      contour,
+      30,
+    );
+    expect(r.grade).toBe('miss');
+    expect(r.healed).toBeCloseTo(oneFigure);
+    expect(f.hp).toBeCloseTo(hurt + oneFigure);
+  });
+
+  it('модель сообщает о восстановлении рыбы после промаха (для анимации)', () => {
+    const { m, events } = makeModel();
+    m.startNight();
+    m.sea.debugTeleport('shallows');
+    m.sea.debugBite('pike');
+    const f = m.sea.fight!;
+    let contour = fitPath(f.figure.path, { x: 0, y: 0, width: 600, height: 400 });
+    m.sea.submitStroke(perfectStroke(contour, 100), contour);
+    contour = fitPath(f.figure.path, { x: 0, y: 0, width: 600, height: 400 });
+    m.sea.submitStroke(
+      contour.map((p) => ({ x: p.x + 1000, y: p.y, t: 0 })),
+      contour,
+    );
+    expect(events.some((e) => e.type === 'fish:recovered')).toBe(true);
   });
 
   it('медленный штрих снижает цвет: красный при результате ниже 65%', () => {

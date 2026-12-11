@@ -6,7 +6,10 @@ import type * as Phaser from 'phaser';
 import type { CameraRig } from './cameraRig';
 import { type AnimConfig, pick } from './config';
 
-export const FX_TEXTURES = { dot: 'fx.dot', ring: 'fx.ring' } as const;
+/** dot — капля для брызг; ring — круг на воде; soft — мягкое пятно (свечение, тень, карта следа), без жёсткого края. */
+export const FX_TEXTURES = { dot: 'fx.dot', ring: 'fx.ring', soft: 'fx.soft' } as const;
+/** Размер мягкого пятна, px (масштаб пятна радиуса r = 2r / FX_SOFT_SIZE). */
+export const FX_SOFT_SIZE = 128;
 /**
  * Радиус кольца в текстуре, px. Текстура 512×512 — с запасом: круги на воде показываются крупнее, чем нарисованы,
  * и при меньшей текстуре края «пиксельные». Масштаб кольца радиуса r в мире = r / FX_RING_RADIUS.
@@ -19,6 +22,23 @@ export function ensureFxTextures(scene: Phaser.Scene): void {
     const g = scene.make.graphics({}, false);
     g.fillStyle(0xffffff, 1).fillCircle(8, 8, 8);
     g.generateTexture(FX_TEXTURES.dot, 16, 16).destroy();
+  }
+  if (!scene.textures.exists(FX_TEXTURES.soft)) {
+    const tex = scene.textures.createCanvas(FX_TEXTURES.soft, FX_SOFT_SIZE, FX_SOFT_SIZE);
+    if (tex) {
+      const ctx = tex.getContext();
+      const c = FX_SOFT_SIZE / 2;
+      const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+      // Колокол: плавно гаснет к краю, без излома (иначе на склонах вала и у свечения видна «ступенька»).
+      for (let i = 0; i <= 12; i++) {
+        const u = i / 12;
+        const a = Math.exp(-u * u * 3.2) * (1 - u * u);
+        g.addColorStop(u, `rgba(255,255,255,${a.toFixed(4)})`);
+      }
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, FX_SOFT_SIZE, FX_SOFT_SIZE);
+      tex.refresh();
+    }
   }
   if (!scene.textures.exists(FX_TEXTURES.ring)) {
     const g = scene.make.graphics({}, false);
@@ -58,6 +78,11 @@ export class AnimationDirector {
       events.on('reel:stroke', (e) => {
         this.lastGrade = e.grade;
         if (e.grade === 'miss') this.miss();
+      }),
+      // Промах: рыба набирается сил — вода у неё вскипает (без тряски и вспышки, чтобы не путать с ударом).
+      events.on('fish:recovered', () => {
+        const f = this.focus();
+        this.splash(f.x, f.y, 0.7);
       }),
       events.on('cast:landed', (e) => this.splash(e.x, e.y, 0.5)),
       events.on('fish:bite', () => this.zoomToWater()),

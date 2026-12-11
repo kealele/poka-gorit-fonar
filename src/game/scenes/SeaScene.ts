@@ -10,6 +10,7 @@ import { CastView } from '../view/castView';
 import { ReelView } from '../view/reelView';
 import { SeaObjects } from '../view/seaObjects';
 import { LightLayer, rgb, WaterLayer } from '../view/seaShaders';
+import { type SwellWave, waveUniform } from '../view/swell';
 import { Tentacles } from '../view/tentacles';
 import { SCENES } from './BootScene';
 
@@ -252,8 +253,8 @@ export class SeaScene extends Phaser.Scene {
     this.reel.update(dt * ts);
     this.tentacles.update(dt * ts);
     this.stroke.setEnabled(sea.phase === 'reel');
-    this.updateWater(view);
     this.updateLight(view);
+    this.updateWater(view);
     this.updateUi();
   }
 
@@ -269,6 +270,10 @@ export class SeaScene extends Phaser.Scene {
     }
     const p = this.toWorld(c.x, c.y);
     ui.cursorHint(c, sea.canCastAt(p) !== 'ok');
+  }
+
+  private swellWaves(): SwellWave[] {
+    return Object.values(this.cfg.water.swell);
   }
 
   private updateWater(view: Phaser.Geom.Rectangle): void {
@@ -291,6 +296,9 @@ export class SeaScene extends Phaser.Scene {
       limitR: limit.radius,
       limitLocked: limit.locked,
       band: c.band,
+      waves: this.swellWaves().map(waveUniform),
+      steep: c.steep,
+      crest: c.crest,
     };
     this.water.fit(view, this.timeSec);
   }

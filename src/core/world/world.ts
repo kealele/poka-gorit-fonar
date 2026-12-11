@@ -3,7 +3,7 @@ import type { FindingDef, PlaceDef, ZoneDef } from '../content/types';
 import { type Circle, dist, hash01, type Vec } from './geometry';
 
 /**
- * Мир моря (game-concept.md, 5.1–5.6): остров в центре (0, 0), причал к югу, зоны — кольца вокруг острова
+ * Мир моря (game-concept.md, 5.1–5.6): остров в центре (0, 0), причал — пирс к югу, зоны — кольца вокруг острова
  * (решение автора 2026-12-09), за Туманом — стена тумана. Скалы и обломки расставляются детерминированно
  * (одинаково на всех устройствах и при каждом запуске). Без Phaser: сцена только рисует то, что здесь описано.
  */
@@ -21,6 +21,15 @@ export interface Hazard extends Circle {
 
 export interface WorldFinding extends Vec {
   id: string;
+}
+
+/** Пирс причала: прямоугольник вдоль оси angle (от берега в море), центр — x, y. */
+export interface Pier extends Vec {
+  /** Длина вдоль оси и ширина поперёк, px. */
+  length: number;
+  width: number;
+  /** Направление оси от берега в море, рад (π/2 — на юг). */
+  angle: number;
 }
 
 export interface WorldPlace extends Vec {
@@ -48,7 +57,9 @@ export interface Contact {
 
 export class World {
   readonly island: Circle;
+  /** Точка причала — конец пирса в море: указатель, зона возвращения, отсчёт зон. */
   readonly dock: Vec;
+  readonly pier: Pier;
   readonly rings: readonly ZoneRing[];
   /** Стена тумана: дальше этого радиуса плыть нельзя. */
   readonly edgeRadius: number;
@@ -66,6 +77,7 @@ export class World {
     const w = b.world;
     this.island = { x: 0, y: 0, r: w.islandRadius };
     this.dock = { x: 0, y: w.islandRadius + w.dockOffset };
+    this.pier = { x: 0, y: this.dock.y - w.pierLength / 2, length: w.pierLength, width: w.pierWidth, angle: Math.PI / 2 };
     const start = this.dock.y;
     const speed = b.boat.maxSpeed;
     const ordered = [...zones].sort((a, z) => a.order - z.order);
@@ -129,9 +141,9 @@ export class World {
     return this.distanceToDock(p) / this.b.world.pxPerMeter;
   }
 
-  /** Стартовая точка лодки — у причала, носом от острова. */
+  /** Стартовая точка лодки — у конца пирса, носом от острова. */
   startPose(): { x: number; y: number; heading: number } {
-    return { x: this.dock.x, y: this.dock.y + this.b.world.dockCollisionRadius + this.b.boat.radius + 40, heading: Math.PI / 2 };
+    return { x: this.dock.x, y: this.dock.y + this.b.boat.radius + 40, heading: Math.PI / 2 };
   }
 
   // ---------- Препятствия ----------
@@ -166,7 +178,7 @@ export class World {
     };
     // Остров — круг, лодка снаружи.
     pushOut(pos, vel, this.island, radius, (c) => keep({ ...c, kind: 'island' }));
-    pushOut(pos, vel, { ...this.dock, r: this.b.world.dockCollisionRadius }, radius, (c) => keep({ ...c, kind: 'dock' }));
+    pushOutBox(pos, vel, this.pier, radius, (c) => keep({ ...c, kind: 'dock' }));
     for (const h of this.hazardsNear(pos, radius + 200))
       pushOut(pos, vel, h, radius, (c) => keep({ ...c, kind: 'hazard', hazardId: h.id }));
     // Внешняя граница — лодка внутри круга.
@@ -246,6 +258,58 @@ export class World {
     }
     return { x: this.island.x, y: this.island.y + inner };
   }
+}
+
+/** Вытолкнуть круг из прямоугольника (пирс): нормаль — от ближайшей точки прямоугольника к центру круга. */
+function pushOutBox(pos: Vec, vel: Vec, box: Pier, radius: number, onHit: (c: Omit<Contact, 'kind'>) => void): void {
+  const ax = Math.cos(box.angle);
+  const ay = Math.sin(box.angle);
+  const dx = pos.x - box.x;
+  const dy = pos.y - box.y;
+  // Координаты лодки вдоль оси пирса (u) и поперёк (v).
+  const u = dx * ax + dy * ay;
+  const v = -dx * ay + dy * ax;
+  const hu = box.length / 2;
+  const hv = box.width / 2;
+  if (Math.abs(u) >= hu + radius || Math.abs(v) >= hv + radius) return;
+  const cu = Math.max(-hu, Math.min(hu, u));
+  const cv = Math.max(-hv, Math.min(hv, v));
+  let nu: number;
+  let nv: number;
+  let pu: number;
+  let pv: number;
+  const ou = u - cu;
+  const ov = v - cv;
+  const d = Math.hypot(ou, ov);
+  if (d > 1e-6) {
+    // Центр снаружи прямоугольника: толкаем от ближайшей точки.
+    if (d >= radius) return;
+    nu = ou / d;
+    nv = ov / d;
+    pu = cu + nu * radius;
+    pv = cv + nv * radius;
+  } else if (hu - Math.abs(u) < hv - Math.abs(v)) {
+    // Центр внутри: наружу через ближайшую сторону.
+    nu = u >= 0 ? 1 : -1;
+    nv = 0;
+    pu = nu * (hu + radius);
+    pv = v;
+  } else {
+    nu = 0;
+    nv = v >= 0 ? 1 : -1;
+    pu = u;
+    pv = nv * (hv + radius);
+  }
+  const nx = nu * ax - nv * ay;
+  const ny = nu * ay + nv * ax;
+  pos.x = box.x + pu * ax - pv * ay;
+  pos.y = box.y + pu * ay + pv * ax;
+  const impact = -(vel.x * nx + vel.y * ny);
+  if (impact > 0) {
+    vel.x += impact * nx;
+    vel.y += impact * ny;
+  }
+  onHit({ nx, ny, impact: Math.max(0, impact) });
 }
 
 function pushOut(pos: Vec, vel: Vec, c: Circle, radius: number, onHit: (c: Omit<Contact, 'kind'>) => void): void {

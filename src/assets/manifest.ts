@@ -66,16 +66,25 @@ export const MANIFEST = {
   // Море — бесшовный тайл 1024 из оригинала assets/source/water.png (решение автора 2026-12-09: тайл + шейдер):
   // python scripts/make-water-tile.py assets/source/water.png assets/world/water-tile.webp
   'world.water': { kind: 'image', file: 'world/water-tile.webp' },
-  // Объекты моря — экспорт автора (PNG с прозрачным фоном, лодка СТРОГО СВЕРХУ, решение 2026-12-09). Пока заглушки кодом.
+  // Объекты моря — экспорт автора (PNG с прозрачным фоном, лодка СТРОГО СВЕРХУ, решение 2026-12-09); где файла нет — заглушки кодом.
+  // Оригиналы PNG — assets/source/world/, в игру идут WebP: python scripts/optimize-image.py <png> <webp> --quality 92
   // facing — куда смотрит нос на картинке (градусы, 0 — вправо, −90 — вверх); worldSize — размер в мире по длинной стороне.
   'world.boat': {
     kind: 'image',
-    file: null,
+    file: 'world/boat1.webp',
     facing: 0,
     worldSize: 230,
     placeholder: { width: 230, height: 110, label: 'Лодка', style: 'boat' },
   },
-  'world.dock': { kind: 'image', file: null, worldSize: 300, placeholder: { width: 210, height: 300, label: 'Причал', style: 'dock' } },
+  // Причал (экспорт автора 2026-12-11): нарисован горизонтально, конец с фонарём — справа (facing 0). В мире повёрнут
+  // пирсом в море: фонарь — на конце в море (решение автора 2026-12-11). worldSize = BALANCE.world.pierLength.
+  'world.dock': {
+    kind: 'image',
+    file: 'world/dock1.webp',
+    facing: 0,
+    worldSize: 460,
+    placeholder: { width: 460, height: 276, label: 'Причал', style: 'dock' },
+  },
   'world.island': {
     kind: 'image',
     file: null,

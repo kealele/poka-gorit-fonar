@@ -6,7 +6,9 @@ import * as Phaser from 'phaser';
  *
  * Вода: бесшовный тайл из water.png в два слоя разного масштаба с медленным дрейфом и лёгким искажением (живая
  * поверхность), мерцание гребней, туман дальних вод и тёмная полоса с бурунами у закрытой зоны / стены тумана.
- * Свет: тьма вокруг, тёплый круг у лодки, чуть вытянутый вперёд по курсу; снаружи вода едва видна (решение 2026-12-09).
+ * Объём (решение автора 2026-12-11, реф. Don't Starve): объём даёт движение самой воды, а не наложенный свет —
+ * крупная зыбь (swell.ts) перекатывает нарисованные волны: у гребня рисунок сжимается, во впадине растягивается;
+ * гребни чуть светлее (толща). Бликов нет. След лодки — отдельно (wakeView.ts).
  */
 
 const HEADER = `
@@ -44,17 +46,51 @@ uniform float uFogMax;
 uniform float uLimitR;
 uniform float uLimitLocked;
 uniform float uBand;
+// Зыбь: три волны [dirX, dirY, k, ω] и их высоты; крутизна (сдвиг рисунка к гребням).
+uniform vec4 uWave0;
+uniform vec4 uWave1;
+uniform vec4 uWave2;
+uniform vec3 uWaveAmp;
+uniform float uSteep;
+// Толща: гребни зыби чуть светлее впадин — вода там «толще» и пропускает больше света.
+uniform float uCrest;
+
+void wave(vec4 wv, float a, vec2 w, float t, inout float h, inout vec2 g, inout vec2 disp) {
+  float ph = wv.z * dot(wv.xy, w) - wv.w * t;
+  float c = cos(ph);
+  h += a * sin(ph);
+  g += a * wv.z * c * wv.xy;
+  disp += wv.xy * (a * uSteep * c);
+}
+
 void main() {
   vec2 w = worldPos();
-  vec2 uv = w / uTile;
   float t = uTime;
+
+  // Зыбь: высота, наклон и сдвиг рисунка к гребням (рисунок текстуры изгибается по волне).
+  float h = 0.0;
+  vec2 g = vec2(0.0);
+  vec2 disp = vec2(0.0);
+  wave(uWave0, uWaveAmp.x, w, t, h, g, disp);
+  wave(uWave1, uWaveAmp.y, w, t, h, g, disp);
+  wave(uWave2, uWaveAmp.z, w, t, h, g, disp);
+  float ampSum = max(1.0, uWaveAmp.x + uWaveAmp.y + uWaveAmp.z);
+
+  vec2 p = w + disp;
+  vec2 uv = p / uTile;
   vec2 d = vec2(sin(uv.y * 6.3 + t * 0.7) + sin(uv.x * 3.1 - t * 0.45),
                 cos(uv.x * 5.2 + t * 0.55) + sin(uv.y * 4.1 + t * 0.4)) * uDistort;
-  vec3 a = texture2D(uTex, uv + d + vec2(t * 0.011, t * 0.006) * uDrift).rgb;
+  vec2 uvA = uv + d + vec2(t * 0.011, t * 0.006) * uDrift;
+  vec3 a = texture2D(uTex, uvA).rgb;
   vec3 b = texture2D(uTex, uv * 0.71 + vec2(0.37, 0.11) - d * 0.8 + vec2(-t * 0.008, t * 0.012) * uDrift).rgb;
   float m = vnoise(w * 0.00045 + vec2(t * 0.02, -t * 0.015));
   vec3 col = mix(a, b, uLayerMix * (0.4 + 0.6 * m));
+
   float l = dot(col, vec3(0.299, 0.587, 0.114));
+
+  // Толща воды: на гребнях светлее, во впадинах темнее (без наложенного света — объём даёт само движение воды).
+  col *= 1.0 + uCrest * h / ampSum;
+
   col += smoothstep(0.28, 0.55, l) * uShimmer * (0.5 + 0.5 * sin(t * 2.3 + w.x * 0.021 + w.y * 0.017));
   col *= uTint;
 
@@ -64,12 +100,12 @@ void main() {
 
   // Граница: закрытая зона (буруны и тёмная вода) или стена тумана.
   float edge = uLimitR - r;
-  float n = vnoise(w * 0.01 + vec2(t * 0.3, t * 0.2));
+  float nn = vnoise(w * 0.01 + vec2(t * 0.3, t * 0.2));
   float beyond = smoothstep(uBand * 0.2, -uBand * 0.6, edge);
   if (uLimitLocked > 0.5) {
     col = mix(col, col * 0.35, beyond);
-    float foam = smoothstep(uBand * 0.5, 0.0, abs(edge - uBand * 0.25 + (n - 0.5) * uBand * 0.6));
-    col += vec3(0.75, 0.9, 0.95) * foam * (0.25 + 0.35 * n);
+    float foam = smoothstep(uBand * 0.5, 0.0, abs(edge - uBand * 0.25 + (nn - 0.5) * uBand * 0.6));
+    col += vec3(0.75, 0.9, 0.95) * foam * (0.25 + 0.35 * nn);
   } else {
     col = mix(col, uFogColor, smoothstep(uBand * 3.0, -uBand, edge));
   }
@@ -166,6 +202,9 @@ export interface WaterParams {
   limitR: number;
   limitLocked: boolean;
   band: number;
+  waves: readonly { v: readonly [number, number, number, number]; amp: number }[];
+  steep: number;
+  crest: number;
 }
 
 export class WaterLayer extends WorldQuad {
@@ -193,6 +232,13 @@ export class WaterLayer extends WorldQuad {
     set('uLimitR', p.limitR);
     set('uLimitLocked', p.limitLocked ? 1 : 0);
     set('uBand', p.band);
+    const w = (i: number) => p.waves[i] ?? { v: [1, 0, 0, 0] as const, amp: 0 };
+    set('uWave0', [...w(0).v]);
+    set('uWave1', [...w(1).v]);
+    set('uWave2', [...w(2).v]);
+    set('uWaveAmp', [w(0).amp, w(1).amp, w(2).amp]);
+    set('uSteep', p.steep);
+    set('uCrest', p.crest);
   }
 }
 

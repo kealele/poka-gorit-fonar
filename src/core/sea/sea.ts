@@ -298,6 +298,7 @@ export class Sea {
       result: r.score.counted ? r.score.result : 0,
       figureId: r.figureId,
     });
+    if (r.healed > 0) ev.emit('fish:recovered', { heal: r.healed, hpFraction: r.hpFraction });
     if (r.damage > 0) ev.emit('fish:hit', { damage: r.damage, strength: r.score.counted ? r.score.result : 0, hpFraction: r.hpFraction });
     if (r.caught) this.caught(f);
     else ev.emit('reel:figure', { figureId: f.figureId });
