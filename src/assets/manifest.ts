@@ -58,6 +58,16 @@ export type AssetEntry =
   | { kind: 'font'; file: string; family: string; weight?: string; stretch?: string };
 
 const ui = (file: string | null): AssetEntry => ({ kind: 'svg', file });
+const rock = (file: string | null): AssetEntry => ({
+  kind: 'image',
+  file,
+  placeholder: { width: 256, height: 256, label: 'Скала', style: 'rock' },
+});
+const wreck = (file: string | null): AssetEntry => ({
+  kind: 'image',
+  file,
+  placeholder: { width: 256, height: 256, label: 'Обломки', style: 'wreck' },
+});
 
 export const MANIFEST = {
   // ---------- Шрифты ----------
@@ -105,8 +115,29 @@ export const MANIFEST = {
     worldSize: 2000,
     placeholder: { width: 2000, height: 2000, label: 'Остров', style: 'island' },
   },
-  'world.rock': { kind: 'image', file: null, placeholder: { width: 256, height: 256, label: 'Скала', style: 'rock' } },
-  'world.wreck': { kind: 'image', file: null, placeholder: { width: 256, height: 256, label: 'Обломки', style: 'wreck' } },
+  // Скалы — 6 вариантов (автор, 2026-12-11; сгенерированы по стилю острова): вид сверху, свет сверху без теней вбок
+  // (в мире скала поворачивается на случайный угол), каждая — в квадрате с центром в середине камня.
+  // Цепочка: python scripts/cutout-chroma.py assets/source/world/rocks.jpeg assets/source/world/rocks.png
+  //   python scripts/split-sprites.py assets/source/world/rocks.png assets/world/rocks/rock --count 6
+  // Вариант скалы выбирается по номеру из мира (assetVariants в registry.ts); новый вариант — ещё одна строка.
+  'world.rock.1': rock('world/rocks/rock1.webp'),
+  'world.rock.2': rock('world/rocks/rock2.webp'),
+  'world.rock.3': rock('world/rocks/rock3.webp'),
+  'world.rock.4': rock('world/rocks/rock4.webp'),
+  'world.rock.5': rock('world/rocks/rock5.webp'),
+  'world.rock.6': rock('world/rocks/rock6.webp'),
+  // Обломки — 6 вариантов (автор, 2026-12-11; по стилю лодки и причала): вид сверху, без теней вбок, каждый в квадрате
+  // с центром в середине. Цепочка как у скал: cutout-chroma.py assets/source/world/wrecks.jpeg → wrecks.png →
+  //   python scripts/split-sprites.py assets/source/world/wrecks.png assets/world/wrecks/wreck --count 6
+  // Столкновение — по форме картинки (решение автора 2026-12-11): после замены/добавления скал или обломков —
+  //   python scripts/make-hazard-shapes.py src/content/hazardShapes.ts rock=assets/world/rocks/rock{1..6}.webp \
+  //     wreck=assets/world/wrecks/wreck{1..6}.webp
+  'world.wreck.1': wreck('world/wrecks/wreck1.webp'),
+  'world.wreck.2': wreck('world/wrecks/wreck2.webp'),
+  'world.wreck.3': wreck('world/wrecks/wreck3.webp'),
+  'world.wreck.4': wreck('world/wrecks/wreck4.webp'),
+  'world.wreck.5': wreck('world/wrecks/wreck5.webp'),
+  'world.wreck.6': wreck('world/wrecks/wreck6.webp'),
   'world.float': { kind: 'image', file: null, worldSize: 34, placeholder: { width: 34, height: 34, label: 'Поплавок', style: 'float' } },
   'world.finding': { kind: 'image', file: null, worldSize: 64, placeholder: { width: 64, height: 64, label: 'Находка', style: 'finding' } },
   'world.tentacle': {

@@ -1,5 +1,5 @@
 import type { Balance } from '../balance';
-import type { FindingDef, IslandDef, PlaceDef, ZoneDef } from '../content/types';
+import type { FindingDef, HazardShapes, IslandDef, PlaceDef, ZoneDef } from '../content/types';
 import { type Circle, closestOnPolygon, dist, hash01, insidePolygon, type Vec } from './geometry';
 
 /**
@@ -14,10 +14,14 @@ export type HazardKind = 'rock' | 'wreck';
 export interface Hazard extends Circle {
   id: string;
   kind: HazardKind;
-  /** Вариант картинки 0..N (выбирается сценой по числу вариантов в реестре). */
+  /** Случайное число препятствия (детерминированное) — из него выбирается вариант картинки. */
   variant: number;
+  /** Номер варианта картинки и формы: variant % числа форм вида (сцена берёт картинку с тем же номером). */
+  look: number;
   /** Поворот картинки, рад (чтобы одинаковые скалы не выглядели копиями). */
   angle: number;
+  /** Круги столкновения в мире — форма варианта, повёрнутая и отмасштабированная как картинка (нет формы — сам круг). */
+  parts: readonly Circle[];
 }
 
 export interface WorldFinding extends Vec {
@@ -54,6 +58,9 @@ export interface Contact {
   impact: number;
   kind: 'island' | 'dock' | 'hazard' | 'edge' | 'locked';
   hazardId?: string;
+  /** Точка касания (край корпуса лодки), px мира — для анимации упора. */
+  x?: number;
+  y?: number;
 }
 
 export class World {
@@ -80,6 +87,7 @@ export class World {
     findings: readonly FindingDef[] = [],
     places: readonly PlaceDef[],
     islandDef: IslandDef,
+    private readonly hazardShapes: HazardShapes = {},
   ) {
     const w = b.world;
     const size = w.islandSize;
@@ -153,9 +161,10 @@ export class World {
     return this.distanceToDock(p) / this.b.world.pxPerMeter;
   }
 
-  /** Стартовая точка лодки — у конца пирса, носом от острова. */
+  /** Стартовая точка лодки — у конца пирса, носом от острова; корма не касается пирса. */
   startPose(): { x: number; y: number; heading: number } {
-    return { x: this.dock.x, y: this.dock.y + this.b.boat.radius + 40, heading: Math.PI / 2 };
+    const stern = Math.max(...this.b.boat.hull.map((c) => c.r - c.along));
+    return { x: this.dock.x, y: this.dock.y + stern + 24, heading: Math.PI / 2 };
   }
 
   // ---------- Препятствия ----------
@@ -176,7 +185,7 @@ export class World {
   isOpenWater(p: Vec, margin = 0): boolean {
     if (this.onShore(p, margin)) return false;
     if (this.radiusOf(p) > this.edgeRadius - margin) return false;
-    return !this.hazardsNear(p, margin + 200).some((h) => dist(p, h) < h.r + margin);
+    return !this.hazardsNear(p, margin + 200).some((h) => h.parts.some((c) => dist(p, c) < c.r + margin));
   }
 
   /**
@@ -198,8 +207,9 @@ export class World {
       });
       if (!touched) break;
     }
+    // Препятствия — по кругам формы (скала, обломок по силуэту картинки).
     for (const h of this.hazardsNear(pos, radius + 200))
-      pushOut(pos, vel, h, radius, (c) => keep({ ...c, kind: 'hazard', hazardId: h.id }));
+      for (const part of h.parts) pushOut(pos, vel, part, radius, (c) => keep({ ...c, kind: 'hazard', hazardId: h.id }));
     // Внешняя граница — лодка внутри круга.
     const r = this.radiusOf(pos);
     const limit = maxRadius - radius;
@@ -277,15 +287,12 @@ export class World {
         const [lo, hi] = kind === 'rock' ? hz.rockRadius : hz.wreckRadius;
         const r = lo + (hi - lo) * hash01(gx, gy, hz.seed + 4);
         if (r0 + r > this.edgeRadius - 150) continue;
-        out.push({
-          id: `h${gx}_${gy}`,
-          kind,
-          x,
-          y,
-          r,
-          variant: Math.floor(hash01(gx, gy, hz.seed + 5) * 1000),
-          angle: hash01(gx, gy, hz.seed + 6) * Math.PI * 2,
-        });
+        const variant = Math.floor(hash01(gx, gy, hz.seed + 5) * 1000);
+        const angle = hash01(gx, gy, hz.seed + 6) * Math.PI * 2;
+        const shapes = this.hazardShapes[kind] ?? [];
+        const look = shapes.length ? variant % shapes.length : variant;
+        const parts = shapePartsInWorld(shapes[look], x, y, r * hz.imageScale, angle) ?? [{ x, y, r }];
+        out.push({ id: `h${gx}_${gy}`, kind, x, y, r, variant, look, angle, parts });
       }
     }
     return out;
@@ -311,6 +318,24 @@ export class World {
     }
     return { x: this.island.x, y: this.island.y + inner };
   }
+}
+
+/** Круги формы препятствия в мире: доли стороны картинки × side, поворот angle вокруг центра (как у картинки). */
+function shapePartsInWorld(
+  shape: readonly (readonly [number, number, number])[] | undefined,
+  x: number,
+  y: number,
+  side: number,
+  angle: number,
+): Circle[] | null {
+  if (!shape?.length) return null;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return shape.map(([sx, sy, sr]) => ({
+    x: x + (sx * c - sy * s) * side,
+    y: y + (sx * s + sy * c) * side,
+    r: sr * side,
+  }));
 }
 
 /** Вытолкнуть круг из прямоугольника (пирс): нормаль — от ближайшей точки прямоугольника к центру круга. */

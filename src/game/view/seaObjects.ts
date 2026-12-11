@@ -1,13 +1,16 @@
+import { HAZARD_OUTLINES } from '@content/hazardShapes';
+import { PIER_PROFILE } from '@content/pierShape';
 import type { Splash } from '@core/fishing/splashes';
 import type { GameModel } from '@core/model/game';
 import type { Hazard } from '@core/world/world';
 import { hex, TOKENS } from '@ui/tokens';
 import * as Phaser from 'phaser';
-import { assetEntry } from '../../assets/registry';
+import { assetEntry, assetVariants } from '../../assets/registry';
 import { type AnimConfig, pick } from '../anim/config';
 import { FX_RING_RADIUS, FX_SOFT_SIZE, FX_TEXTURES } from '../anim/director';
 import { DEPTH } from './boatView';
 import { makeVisual } from './visual';
+import { WaterRims } from './waterRim';
 
 /** Масштаб картинки под размер в мире (worldSize из реестра или заданный). */
 function fitTo(obj: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, id: string, size?: number): number {
@@ -28,6 +31,8 @@ export class SeaObjects {
   private readonly findingViews = new Map<string, Phaser.GameObjects.Container>();
   private readonly spotViews = new Map<number, SpotView>();
   private readonly specks: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** Каёмка воды вокруг скал, обломков и пирса (вместо пульсирующих кругов). */
+  private readonly rims: WaterRims;
   private cullTimer = 0;
   private speckAcc = 0;
   private t = 0;
@@ -42,8 +47,10 @@ export class SeaObjects {
     const w = model.world;
     const island = makeVisual(scene, 'world.island', w.island.x, w.island.y).setDepth(DEPTH.island);
     const k = fitTo(island, 'world.island', w.islandSize);
+    this.rims = new WaterRims(scene, cfg);
     this.lamp = this.buildPier(k);
-    this.ripple(w.dock.x, w.dock.y, 170);
+    // Вода плещется и у берега острова — по контуру берега (тот же, что граница столкновений; со сходом к пирсу).
+    this.rims.set('island', w.shore, 3.1);
 
     this.specks = scene.add.particles(0, 0, FX_TEXTURES.dot, {
       emitting: false,
@@ -76,28 +83,11 @@ export class SeaObjects {
       .setDepth(DEPTH.dock);
     const endY = top + planksLen;
     this.scene.add.image(pier.x, endY, 'world.pier.end').setOrigin(0.5, 0).setScale(k).setDepth(DEPTH.dock);
+    // Вода обтекает пирс по его контуру: края досок (профиль повторяется, как картинка) и конец со столбиками.
+    this.rims.set('pier', pierOutline(pier.x, top, planksLen, endY, k, planksTex.height), 7.3);
     const e = assetEntry('world.pier.end');
     const glow = (e?.kind === 'image' && e.glow) || { x: 0.5, y: 0.5 };
     return { x: pier.x + (glow.x - 0.5) * endTex.width * k, y: endY + glow.y * endH };
-  }
-
-  /** Тихие круги на воде вокруг неподвижного объекта (причал, скала). */
-  private ripple(x: number, y: number, r: number): void {
-    const ring = this.scene.add
-      .image(x, y, FX_TEXTURES.ring)
-      .setDepth(DEPTH.hazards - 0.5)
-      .setTint(hex(TOKENS.color.foam));
-    const s = r / FX_RING_RADIUS;
-    ring.setScale(s).setAlpha(0);
-    this.scene.tweens.add({
-      targets: ring,
-      scale: s * 1.25,
-      alpha: { from: 0.22, to: 0 },
-      duration: 2600,
-      repeat: -1,
-      delay: Math.random() * 2000,
-      ease: 'Sine.easeOut',
-    });
   }
 
   update(view: Phaser.Geom.Rectangle, dtMs: number, timeScale: number): void {
@@ -115,6 +105,7 @@ export class SeaObjects {
       v.rotation = Math.sin(this.t * 0.9 + k) * 0.18;
     }
     this.syncSpots(dtMs * timeScale);
+    this.rims.update(dtMs, timeScale, view);
     // Атмосфера: искры вокруг видимой области.
     const a = this.cfg().ambient;
     const area = view.width * view.height;
@@ -144,28 +135,22 @@ export class SeaObjects {
         this.scene.tweens.killTweensOf(v.list);
         v.destroy();
         this.hazardViews.delete(id);
+        this.rims.remove(id);
       }
     }
   }
 
   private makeHazard(h: Hazard): Phaser.GameObjects.Container {
-    const id = h.kind === 'rock' ? 'world.rock' : 'world.wreck';
+    // Вариант картинки — тот же номер, что у формы столкновения в ядре (h.look): world.rock.1…N / world.wreck.1…N.
+    const ids = assetVariants(h.kind === 'rock' ? 'world.rock' : 'world.wreck');
+    const id = ids[h.look % ids.length] as string;
     const img = makeVisual(this.scene, id, 0, 0);
-    fitTo(img, id, h.r * 2.3);
+    // Размер — как у формы столкновения в ядре (квадратная картинка, сторона r × imageScale).
+    fitTo(img, id, h.r * this.model.balance.hazards.imageScale);
     img.setRotation(h.angle);
-    const foam = this.scene.add.image(0, 0, FX_TEXTURES.ring).setTint(hex(TOKENS.color.foam)).setAlpha(0.25);
-    foam.setScale((h.r * 1.25) / FX_RING_RADIUS);
-    const c = this.scene.add.container(h.x, h.y, [foam, img]).setDepth(DEPTH.hazards);
-    this.scene.tweens.add({
-      targets: foam,
-      scale: (h.r * 1.5) / FX_RING_RADIUS,
-      alpha: 0,
-      duration: 2400,
-      repeat: -1,
-      delay: (h.variant % 10) * 240,
-      ease: 'Sine.easeOut',
-    });
-    return c;
+    // Вода обтекает объект по контуру его силуэта (тот же вариант, масштаб и поворот, что у картинки).
+    this.rims.set(h.id, hazardOutline(h, this.model.balance.hazards.imageScale), (h.variant % 97) * 0.37);
+    return this.scene.add.container(h.x, h.y, [img]).setDepth(DEPTH.hazards);
   }
 
   private cullFindings(view: Phaser.Geom.Rectangle): void {
@@ -247,6 +232,7 @@ export class SeaObjects {
     for (const v of this.findingViews.values()) v.destroy();
     for (const v of this.spotViews.values()) v.vanish();
     this.specks.destroy();
+    this.rims.destroy();
   }
 }
 
@@ -333,4 +319,42 @@ class SpotView {
     });
     this.scene.time.delayedCall(900, () => this.drops.destroy());
   }
+}
+
+/** Контур силуэта препятствия в мире: вариант h.look из HAZARD_OUTLINES, сторона r × imageScale, поворот h.angle. */
+function hazardOutline(h: Hazard, imageScale: number): { x: number; y: number }[] {
+  const shape = HAZARD_OUTLINES[h.kind]?.[h.look];
+  const side = h.r * imageScale;
+  if (!shape?.length) {
+    return Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * Math.PI * 2;
+      return { x: h.x + Math.cos(a) * h.r, y: h.y + Math.sin(a) * h.r };
+    });
+  }
+  const c = Math.cos(h.angle);
+  const sn = Math.sin(h.angle);
+  return shape.map(([x, y]) => ({ x: h.x + (x * c - y * sn) * side, y: h.y + (x * sn + y * c) * side }));
+}
+
+/**
+ * Контур пирса в мире по профилю краёв (PIER_PROFILE, снят с картинок): вниз по левому краю досок (профиль полосы
+ * повторяется с её периодом tileH), конец со столбиками, низ конца по столбцам, вверх по правому краю. Верх закрыт поперёк —
+ * эта часть каёмки прячется под островом и досками.
+ */
+function pierOutline(cx: number, top: number, planksLen: number, endY: number, k: number, tileH: number): { x: number; y: number }[] {
+  const { step, planks, end, endBottom } = PIER_PROFILE;
+  const left: { x: number; y: number }[] = [];
+  const right: { x: number; y: number }[] = [];
+  for (let y = 0; y < planksLen / k; y += step) {
+    const row = planks[Math.floor((y % tileH) / step) % planks.length]!;
+    left.push({ x: cx - row[0] * k, y: top + y * k });
+    right.push({ x: cx + row[1] * k, y: top + y * k });
+  }
+  end.forEach((row, i) => {
+    left.push({ x: cx - row[0] * k, y: endY + i * step * k });
+    right.push({ x: cx + row[1] * k, y: endY + i * step * k });
+  });
+  // Низ конца — по столбцам: огибает столбики и поднимается к доскам между ними.
+  const bottom = endBottom.map(([x, y]) => ({ x: cx + x * k, y: endY + y * k }));
+  return [...left, ...bottom, ...right.reverse()];
 }

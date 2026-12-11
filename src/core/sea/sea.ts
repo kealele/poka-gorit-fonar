@@ -158,8 +158,8 @@ export class Sea {
     });
     if (contact && contact.impact >= this.b.boat.bumpMinSpeed) {
       this.h.events.emit('boat:bump', {
-        x: this.boat.x - contact.nx * this.b.boat.radius,
-        y: this.boat.y - contact.ny * this.b.boat.radius,
+        x: contact.x ?? this.boat.x - contact.nx * this.b.boat.radius,
+        y: contact.y ?? this.boat.y - contact.ny * this.b.boat.radius,
         nx: contact.nx,
         ny: contact.ny,
         strength: Math.min(1, contact.impact / this.b.boat.maxSpeed),

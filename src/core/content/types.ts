@@ -137,6 +137,14 @@ export interface IslandDef {
   landing: readonly [number, number];
 }
 
+/**
+ * Форма препятствия для столкновений — круги [x, y, r], вписанные в силуэт картинки (scripts/make-hazard-shapes.py):
+ * доли стороны квадратной картинки, центр картинки — (0, 0).
+ */
+export type HazardShape = readonly (readonly [number, number, number])[];
+/** Формы препятствий по видам (rock, wreck): по одной на вариант картинки, в порядке реестра. */
+export type HazardShapes = Readonly<Partial<Record<'rock' | 'wreck', readonly HazardShape[]>>>;
+
 export interface GameContent {
   fish: readonly FishDef[];
   zones: readonly ZoneDef[];
@@ -148,6 +156,8 @@ export interface GameContent {
   places: readonly PlaceDef[];
   /** Остров: берег и сход (с картинки). */
   island: IslandDef;
+  /** Форма скал и обломков для столкновений (по вариантам картинок). Нет — препятствие — круг. */
+  hazardShapes?: HazardShapes;
   /** Формы трюма: 'start' — стартовая; улучшения лодки ссылаются на свои формы через эффект holdShape. */
   holds: Readonly<Record<string, CellShape>>;
 }

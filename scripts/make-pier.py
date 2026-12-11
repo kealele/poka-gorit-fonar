@@ -26,6 +26,7 @@ p.add_argument('--strip', type=int, nargs=2, default=(1633, 1668), help='пол�
 p.add_argument('--strip-half', type=int, default=100, help='полуширина полосы досок, px')
 p.add_argument('--end', type=int, nargs=2, default=(1668, 1792), help='конец пирса: строки [от, до); от — линия среза острова')
 p.add_argument('--end-half', type=int, default=122, help='полуширина конца (со столбиками), px')
+p.add_argument('--shape-out', default='src/content/pierShape.ts', help='профиль краёв пирса (для каёмки воды)')
 p.add_argument('--quality', type=int, default=92)
 a = p.parse_args()
 
@@ -58,6 +59,47 @@ x0, _, x1, _ = box(a.end_half + 6, 0, 0)
 arr[a.end[0] :, max(0, x0) : min(W, x1), 3] = 0
 Image.fromarray(arr, 'RGBA').save(a.island_out, optimize=True)
 
-print(f'{a.planks_out}: {planks.size}; {a.end_out}: {end.size}; {a.island_out}: {W}x{H}')
+# 4) Профиль краёв (для каёмки воды по контуру пирса): по строкам — насколько влево и вправо от оси досок
+#    тянется непрозрачное, px картинки. Доски повторяются в игре — их профиль тоже.
+STEP = 2
+
+
+def profile(img: Image.Image) -> list[tuple[int, int]]:
+    al = np.asarray(img)[..., 3] > 128
+    c = img.width / 2
+    out, last = [], (0, 0)
+    for y in range(0, img.height, STEP):
+        xs_ = np.nonzero(al[y])[0]
+        if len(xs_):
+            last = (round(c - xs_.min()), round(xs_.max() + 1 - c))
+        out.append(last)
+    return out
+
+
+pl, en = profile(planks), profile(end)
+# Нижний край конца — по столбцам (самая нижняя непрозрачная точка): между столбиками каёмка поднимается к доскам.
+al_end = np.asarray(end)[..., 3] > 128
+bottom = []
+for x in range(0, end.width, STEP):
+    ys_ = np.nonzero(al_end[:, x])[0]
+    if len(ys_):
+        bottom.append((round(x - end.width / 2), int(ys_.max()) + 1))
+row = lambda prof: ', '.join(f'[{l}, {r}]' for l, r in prof)  # noqa: E731
+ts = f"""/**
+ * Профиль краёв пирса — снят с картинок досок и конца (scripts/make-pier.py), НЕ ПРАВИТЬ РУКАМИ.
+ * По строкам через step px картинки: [влево, вправо] от оси досок, px картинки. В игре × масштаб острова; доски
+ * повторяются вниз (как картинка), затем конец — так складывается контур, по которому плещется каёмка воды.
+ */
+export const PIER_PROFILE = {{
+  step: {STEP},
+  planks: [{row(pl)}],
+  end: [{row(en)}],
+  /** Нижний край конца слева направо: [x от оси, y от верха картинки конца], px картинки. */
+  endBottom: [{', '.join(f'[{x}, {y}]' for x, y in bottom)}],
+}} as const;
+"""
+open(a.shape_out, 'w', encoding='utf-8', newline='\n').write(ts)
+
+print(f'{a.planks_out}: {planks.size}; {a.end_out}: {end.size}; {a.island_out}: {W}x{H}; профиль {a.shape_out}')
 if len(xs):
     print(f"огонь фонаря на конце: glow: {{ x: {xs.mean() / end.width:.3f}, y: {ys.mean() / end.height:.3f} }}")

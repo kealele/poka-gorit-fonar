@@ -4,6 +4,7 @@ import { hex, TOKENS } from '@ui/tokens';
 import type * as Phaser from 'phaser';
 import type { AnimConfig } from '../anim/config';
 import { DEPTH } from './boatView';
+import { drawRoughBand } from './waterRim';
 
 /**
  * След лодки — как в Don't Starve (решение автора 2026-12-11): не сплошные линии, а отдельные «вздохи» воды.
@@ -183,57 +184,7 @@ export class WakeView {
   /** Лента по px/py шириной pw с рваным краем (край течёт шумом). closed — замкнутая (каёмка вокруг корпуса). */
   private drawBand(g: Phaser.GameObjects.Graphics, n: number, closed: boolean, seed: number, tt: number): void {
     const c = this.cfg().wake;
-    const { px, py, pw } = this;
-    const total = closed ? n + 1 : n;
-    // Периметр — чтобы шум замкнутой ленты сворачивался в кольцо (на стыке нет «ступеньки»).
-    let per = 0;
-    if (closed) for (let i = 0; i < n; i++) per += Math.hypot(px[(i + 1) % n]! - px[i]!, py[(i + 1) % n]! - py[i]!);
-    let s = 0;
-    let lx0 = 0;
-    let ly0 = 0;
-    let rx0 = 0;
-    let ry0 = 0;
-    for (let k = 0; k < total; k++) {
-      const i = k % n;
-      const i0 = closed ? (i - 1 + n) % n : Math.max(0, i - 1);
-      const i1 = closed ? (i + 1) % n : Math.min(n - 1, i + 1);
-      let tx = px[i1]! - px[i0]!;
-      let ty = py[i1]! - py[i0]!;
-      const tl = Math.hypot(tx, ty) || 1;
-      tx /= tl;
-      ty /= tl;
-      if (k > 0) {
-        const j = (k - 1) % n;
-        s += Math.hypot(px[i]! - px[j]!, py[i]! - py[j]!);
-      }
-      let nx: number;
-      let ny: number;
-      if (closed && per > 0) {
-        const ang = (s / per) * Math.PI * 2;
-        const R = per / (Math.PI * 2 * c.roughWave);
-        nx = Math.cos(ang) * R + seed;
-        ny = Math.sin(ang) * R;
-      } else {
-        nx = s / c.roughWave + seed;
-        ny = 0;
-      }
-      const half = pw[i]! / 2;
-      const amp = pw[i]! * c.rough;
-      const wl = Math.max(0, half + amp * edgeNoise(nx, ny, tt));
-      const wr = Math.max(0, half + amp * edgeNoise(nx, ny + 17.9, tt));
-      const lx = px[i]! - ty * wl;
-      const ly = py[i]! + tx * wl;
-      const rx = px[i]! + ty * wr;
-      const ry = py[i]! - tx * wr;
-      if (k > 0) {
-        g.fillTriangle(lx0, ly0, rx0, ry0, lx, ly);
-        g.fillTriangle(rx0, ry0, rx, ry, lx, ly);
-      }
-      lx0 = lx;
-      ly0 = ly;
-      rx0 = rx;
-      ry0 = ry;
-    }
+    drawRoughBand(g, this.px, this.py, this.pw, n, closed, seed, tt, c.rough, c.roughWave);
   }
 
   destroy(): void {

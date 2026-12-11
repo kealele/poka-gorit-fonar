@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type AssetEntry, MANIFEST } from '../src/assets/manifest';
+import { CONTENT } from '../src/content';
 
 /** Размер PNG / WebP из заголовка файла (без зависимостей). */
 function imageSize(file: string): { width: number; height: number } | null {
@@ -39,6 +40,29 @@ describe('Реестр ассетов', () => {
       const size = imageSize(join('assets', file!));
       expect(size).not.toBeNull();
       expect(Math.max(size!.width, size!.height)).toBeLessThanOrEqual(MAX_TEXTURE);
+    },
+  );
+
+  it('варианты скал: world.rock.1…N подряд; картинки квадратные — скала поворачивается вокруг своего центра', () => {
+    const rocks = entries.filter(([id]) => id.startsWith('world.rock.')).map(([id]) => id);
+    expect(rocks.length).toBeGreaterThanOrEqual(1);
+    expect(rocks).toEqual(rocks.map((_, i) => `world.rock.${i + 1}`));
+    for (const id of rocks) {
+      const size = imageSize(join('assets', (MANIFEST as Record<string, AssetEntry>)[id]!.file!));
+      expect(size?.width).toBe(size?.height);
+    }
+  });
+
+  it.each(['rock', 'wreck'] as const)(
+    '%s: форм столкновения столько же, сколько картинок-вариантов (номер формы = номер картинки)',
+    (kind) => {
+      const images = entries.filter(([id]) => id.startsWith(`world.${kind}.`));
+      const shapes = CONTENT.hazardShapes?.[kind] ?? [];
+      expect(shapes.length).toBe(images.length);
+      for (const shape of shapes) {
+        expect(shape.length).toBeGreaterThan(0);
+        for (const [x, y, r] of shape) expect(Math.hypot(x, y) + r).toBeLessThanOrEqual(0.75);
+      }
     },
   );
 

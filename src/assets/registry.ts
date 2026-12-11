@@ -190,3 +190,14 @@ export function missingAssets(): { id: string; reason: 'not-exported' | 'file-no
 export function assetIds(kind?: AssetEntry['kind']): string[] {
   return (Object.entries(MANIFEST) as [string, AssetEntry][]).filter(([, e]) => !kind || e.kind === kind).map(([id]) => id);
 }
+
+/**
+ * Варианты картинки объекта: ID вида `${base}.1`, `${base}.2`… по порядку (например world.rock.1…6). Нет вариантов —
+ * сам base. Сцена берёт вариант по номеру из мира (Hazard.variant % число вариантов) — одинаково при каждом запуске.
+ * Добавить вариант = добавить строку в реестр, код сцен не меняется.
+ */
+export function assetVariants(base: string): string[] {
+  const out: string[] = [];
+  for (let i = 1; isAssetId(`${base}.${i}`); i++) out.push(`${base}.${i}`);
+  return out.length ? out : [base];
+}

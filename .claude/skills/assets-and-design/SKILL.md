@@ -32,6 +32,11 @@ description: "Заменить или добавить картинку/икон
   оттуда светит `dockLamp`). Берег — граница столкновений — снят с картинки: после замены перезапусти
   `python scripts/make-island-shape.py assets/source/world/island1-cut.png src/content/island.ts` (+ `npx biome format --write`),
   иначе лодка будет заезжать на сушу. Размеры — `BALANCE.world.islandSize`, `pierLength`, `pierWidth`. Полная цепочка — CLAUDE.md.
+- **Несколько вариантов одного объекта** (скалы и т.п.): лист картинок на маджента-фоне → `cutout-chroma.py` →
+  `python scripts/split-sprites.py <лист.png> assets/world/<папка>/<имя> --count N` (каждый объект — в квадрате с центром
+  в середине: поворот вокруг себя). В реестре — ID `<база>.1…N` подряд; сцена берёт вариант через `assetVariants(база)`.
+  Скалы и обломки сталкиваются по форме картинки: после замены/добавления — `scripts/make-hazard-shapes.py`
+  (команда — в `manifest.ts` у обломков) → `src/content/hazardShapes.ts`; число форм = числу картинок (тест).
 - `assets/figma-screens/` — только справочные экспорты экранов, игра их не использует.
 - Figma MCP: лимит ~6 запросов в месяц — сначала смотреть экспорт, недостающее просить автора экспортировать (PNG/SVG).
 

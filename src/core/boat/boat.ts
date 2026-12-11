@@ -88,21 +88,62 @@ export class Boat {
 
     this.x += this.vx * dt;
     this.y += this.vy * dt;
-    const vel = { x: this.vx, y: this.vy };
-    const contact = world.resolve(this, vel, c.radius, o.maxRadius, o.limitKind);
-    this.vx = vel.x;
-    this.vy = vel.y;
-    if (contact && contact.impact > 0) {
-      this.vx += contact.nx * contact.impact * c.bounce;
-      this.vy += contact.ny * contact.impact * c.bounce;
-    }
 
+    // Поворот — до столкновений: если нос повернул в препятствие, корпус выталкивается в том же шаге.
     const before = this.heading;
     if (this.speed > 12) this.heading = rotateTowards(this.heading, Math.atan2(this.vy, this.vx), c.turnRate * dt);
     let d = this.heading - before;
     if (d > Math.PI) d -= Math.PI * 2;
     if (d < -Math.PI) d += Math.PI * 2;
     this.turnSpeed = dt > 0 ? d / dt : 0;
+
+    const vel = { x: this.vx, y: this.vy };
+    const contact = this.resolveHull(world, vel, o);
+    this.vx = vel.x;
+    this.vy = vel.y;
+    if (contact && contact.impact > 0) {
+      this.vx += contact.nx * contact.impact * c.bounce;
+      this.vy += contact.ny * contact.impact * c.bounce;
+    }
     return contact;
+  }
+
+  /** Круги корпуса в мире (по оси лодки от кормы к носу) — для столкновений и отладки. */
+  hullCircles(): { x: number; y: number; r: number }[] {
+    const ax = Math.cos(this.heading);
+    const ay = Math.sin(this.heading);
+    return this.b.boat.hull.map((h) => ({ x: this.x + ax * h.along, y: this.y + ay * h.along, r: h.r }));
+  }
+
+  /**
+   * Вытолкнуть корпус из препятствий: каждый круг корпуса разрешается с миром, его сдвиг переносится на всю лодку.
+   * Несколько проходов — во внутренних углах (берег + пирс, две скалы) один круг выталкивает другой обратно.
+   */
+  private resolveHull(world: World, vel: { x: number; y: number }, o: BoatStepOptions): Contact | null {
+    let best: Contact | null = null;
+    const ax = Math.cos(this.heading);
+    const ay = Math.sin(this.heading);
+    for (let pass = 0; pass < 4; pass++) {
+      let moved = false;
+      for (const h of this.b.boat.hull) {
+        const cx = this.x + ax * h.along;
+        const cy = this.y + ay * h.along;
+        const p = { x: cx, y: cy };
+        const hit = world.resolve(p, vel, h.r, o.maxRadius, o.limitKind);
+        if (!hit) continue;
+        const dx = p.x - cx;
+        const dy = p.y - cy;
+        if (dx !== 0 || dy !== 0) {
+          this.x += dx;
+          this.y += dy;
+          moved = true;
+        }
+        hit.x = p.x - hit.nx * h.r;
+        hit.y = p.y - hit.ny * h.r;
+        if (!best || hit.impact > best.impact) best = hit;
+      }
+      if (!moved) break;
+    }
+    return best;
   }
 }

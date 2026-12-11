@@ -2,6 +2,7 @@ import type { GameContent } from '@core/content/types';
 import { FIGURES } from './figures';
 import { FINDINGS } from './findings';
 import { FISH } from './fish';
+import { HAZARD_SHAPES } from './hazardShapes';
 import { HOLDS } from './holds';
 import { ISLAND } from './island';
 import { ORDERS } from './orders';
@@ -19,6 +20,7 @@ export const CONTENT: GameContent = {
   orders: ORDERS,
   places: PLACES,
   island: ISLAND,
+  hazardShapes: HAZARD_SHAPES,
   holds: HOLDS,
 };
 
