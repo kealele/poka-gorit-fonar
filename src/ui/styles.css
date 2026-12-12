@@ -1496,6 +1496,99 @@ button {
   color: var(--color-money);
 }
 
+/* ================= Окошко предмета (компонент ItemTip): название, цена, действия с клавишами ================= */
+.item-tip {
+  opacity: 0;
+  translate: 0 calc(6 * var(--u));
+  pointer-events: none;
+  transition:
+    opacity var(--motion-fast) linear,
+    translate var(--motion-fast) var(--motion-ease);
+}
+
+.item-tip.is-visible {
+  opacity: 1;
+  translate: none;
+}
+
+.item-tip .panel--box {
+  width: 100%;
+  /* Снизу больше: край подложки течёт (±4 px) и иначе подходит вплотную к нижней клавише. */
+  padding: calc(20 * var(--u)) calc(24 * var(--u)) calc(32 * var(--u));
+}
+
+/* Задняя прозрачная подложка: окошко маленькое и лежит на тёмном — выступает дальше и плотнее, чем у больших панелей. */
+.item-tip .panel__back,
+.hold__hints .panel__back {
+  inset: calc(-9 * var(--u)) calc(-8 * var(--u));
+  width: calc(100% + 16 * var(--u));
+  height: calc(100% + 18 * var(--u));
+}
+
+.item-tip .panel__content {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(4 * var(--u));
+  width: 100%;
+}
+
+.item-tip__title {
+  font-family: var(--type-label-font);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
+  line-height: var(--type-label-line);
+  color: var(--color-text);
+}
+
+.item-tip__price {
+  font-family: var(--type-label-font);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
+  line-height: var(--type-label-line);
+  color: var(--color-money);
+}
+
+.item-tip__price[hidden] {
+  display: none;
+}
+
+.item-tip__actions {
+  display: grid;
+  gap: calc(4 * var(--u));
+  margin-top: calc(8 * var(--u));
+}
+
+/* Подсказка управления (actionHint): клавиша и действие — неброско, чтобы не спорить с рыбой. */
+.action-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-family: var(--type-caption-font);
+  font-size: var(--type-caption-size);
+  letter-spacing: var(--type-caption-tracking);
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.action-hint.is-danger {
+  color: var(--color-danger);
+}
+
+.keycap--muted {
+  color: var(--color-text-muted);
+}
+
+.keycap--muted .keycap__bg {
+  opacity: 0.45;
+}
+
+/* Клавиш на телефоне нет — действия делают кнопки над сеткой. */
+@media (pointer: coarse) {
+  .item-tip__actions {
+    display: none;
+  }
+}
+
 /* ================= Трюм (макет «Награда»: панель 460×656 у правого края, клетка 64, зазор 6) ================= */
 .hold {
   --cell: calc(64 * var(--u));
@@ -1545,42 +1638,133 @@ button {
   }
 }
 
-/* Дерево из Figma (--asset-hold-wood), когда экспортировано. */
+/* Дерево из Figma (--asset-hold-wood): картинка 473×670 больше панели 460×656 — запас под рваный край. */
 .hold.has-wood .hold__panel {
-  background: var(--asset-hold-wood) center / 100% 100% no-repeat;
+  isolation: isolate;
+  background: none;
   border: 0;
+}
+
+.hold.has-wood .hold__panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-7 * var(--u)) calc(-6.5 * var(--u));
+  background: var(--asset-hold-wood) center / 100% 100% no-repeat;
 }
 
 .hold__foot {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   flex-wrap: nowrap;
   gap: var(--space-sm);
   min-height: calc(43 * var(--u));
 }
 
-.hold__foot .hold__row {
-  flex-wrap: nowrap;
-}
-
-/* Полоса над сеткой — 47 px (сетка с y 173, как в «Награде»), кнопки в ней ниже обычных sm. */
+/* Полоса над сеткой — 47 px (сетка с y 173, как в «Награде»). */
 @media (pointer: fine) {
   .hold__foot {
     height: calc(47 * var(--u));
     margin-bottom: calc(-8 * var(--u));
   }
+}
 
-  .hold__foot .btn--sm {
-    min-height: calc(38 * var(--u));
+/* Подсказки управления рядом с рыбой, которую несут: панель, как у окошка предмета, едет вместе с рыбой. */
+.hold__hints {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-overlay);
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.hold__hints.is-visible {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity var(--motion-base) var(--motion-ease);
+}
+
+.hold__hints .panel--box {
+  padding: calc(14 * var(--u)) calc(18 * var(--u)) calc(21 * var(--u));
+}
+
+.hold__hints .panel__content {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(4 * var(--u));
+}
+
+.hold__hint-touch {
+  display: none;
+  max-width: calc(130 * var(--u));
+  text-wrap: balance;
+  font-family: var(--type-caption-font);
+  font-size: var(--type-caption-size);
+  letter-spacing: var(--type-caption-tracking);
+  color: var(--color-text-muted);
+}
+
+@media (pointer: coarse) {
+  .hold__hints .action-hint {
+    display: none;
+  }
+
+  .hold__hint-touch {
+    display: block;
   }
 }
 
-.hold__value {
+/* «Выбросить в море»: лёгкая подсказка на воде у левого края трюма, пока рыбу держат; над водой — ярче. */
+.hold__sea {
+  position: absolute;
+  right: calc(100% + var(--space-lg));
+  top: 50%;
+  translate: calc(12 * var(--u)) -50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: max-content;
+  max-width: calc(140 * var(--u));
+  text-wrap: balance;
   font-family: var(--type-label-font);
   font-size: var(--type-label-size);
   letter-spacing: var(--type-label-tracking);
-  color: var(--color-money);
+  line-height: var(--type-label-line);
+  color: var(--color-text);
+  text-shadow: var(--shadow-text-on-water);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-base) var(--motion-ease),
+    translate var(--motion-base) var(--motion-ease);
+}
+
+.hold.is-holding .hold__sea {
+  opacity: 0.55;
+  translate: 0 -50%;
+}
+
+.hold.is-holding .hold__sea.is-over {
+  opacity: 1;
+  translate: calc(-8 * var(--u)) -50%;
+}
+
+/* Слева открыта панель «В руке» — подсказка ниже неё. */
+.hold__hand.is-visible ~ .hold__sea {
+  top: 88%;
+}
+
+.hold__sea-arrow {
+  flex: none;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  border: solid var(--color-text);
+  border-width: 0 0 calc(2 * var(--u)) calc(2 * var(--u));
+  border-radius: calc(1 * var(--u));
+  rotate: 45deg;
 }
 
 .hold__board {
@@ -1602,32 +1786,52 @@ button {
   pointer-events: none;
 }
 
-/* Клетка: пустая, «встанет» (.is-ok), «не встанет» (.is-bad), вне лодки (.is-void). */
+/* Клетка; вне лодки (.is-void) — нет. */
 .hold__cell {
   background: var(--color-hold-cell);
   border: calc(2 * var(--u)) solid var(--color-hold-cell-border);
-  transition: background var(--motion-fast) linear;
 }
 
+/* Ячейка из Figma: 68×68 — клетка 64 с запасом 2 px под рваный край. */
 .hold.has-cell .hold__cell {
-  background: var(--asset-hold-cell) center / 100% 100% no-repeat;
+  position: relative;
+  background: none;
   border: 0;
+}
+
+.hold.has-cell .hold__cell::before {
+  content: "";
+  position: absolute;
+  inset: calc(-2 * var(--u));
+  background: var(--asset-hold-cell) center / 100% 100% no-repeat;
+}
+
+/* Рыбу несут: ячейки, куда она ляжет, загораются — встанет / не встанет. */
+.hold__cell {
+  position: relative;
+}
+
+.hold__cell::after {
+  content: "";
+  position: absolute;
+  inset: calc(1 * var(--u));
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  transition: opacity var(--motion-fast) linear;
+}
+
+.hold__cell.is-ok::after {
+  background: var(--color-accept);
+  opacity: 0.2;
+}
+
+.hold__cell.is-bad::after {
+  background: var(--color-danger);
+  opacity: 0.24;
 }
 
 .hold__cell.is-void {
   visibility: hidden;
-}
-
-.hold__cell.is-ok,
-.hold.has-cell .hold__cell.is-ok {
-  background-color: var(--color-place-ok);
-  background-blend-mode: screen;
-}
-
-.hold__cell.is-bad,
-.hold.has-cell .hold__cell.is-bad {
-  background-color: var(--color-place-bad);
-  background-blend-mode: screen;
 }
 
 .hold__piece {
@@ -1640,10 +1844,54 @@ button {
   height: calc(var(--h) * var(--cell) + (var(--h) - 1) * var(--gap));
 }
 
-.hold__piece-cell {
-  background: var(--color-panel-back);
-  border-radius: var(--radius-sm);
-  transition: background var(--motion-fast) linear;
+/* Подложка предмета (pieceUnderlay): единое пятно по форме клеток, цвет — редкость рыбы или снаряжение. */
+.hold__underlay {
+  --tier: var(--color-rarity-common);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hold__underlay.is-uncommon {
+  --tier: var(--color-rarity-uncommon);
+}
+
+.hold__underlay.is-rare {
+  --tier: var(--color-rarity-rare);
+}
+
+.hold__underlay.is-legendary {
+  --tier: var(--color-rarity-legendary);
+}
+
+.hold__underlay.is-gear {
+  --tier: var(--color-gear);
+}
+
+/* Рыба, которую несут: встанет / не встанет. Цвета яркие — заливка легче, чем у редкостей. */
+.hold__underlay.is-ok {
+  --tier: var(--color-accept);
+  --tier-fill: 0.18;
+}
+
+.hold__underlay.is-bad {
+  --tier: var(--color-danger);
+  --tier-fill: 0.2;
+}
+
+.hold__underlay path {
+  fill: var(--tier);
+  fill-opacity: var(--tier-fill, 0.3);
+  stroke: var(--tier);
+  stroke-width: 1.5;
+  stroke-opacity: 0.75;
+  stroke-linejoin: round;
+  transition:
+    fill-opacity var(--motion-fast) linear,
+    stroke var(--motion-fast) linear;
 }
 
 .hold__fish {
@@ -1680,20 +1928,41 @@ button {
   left: calc(var(--x) * (var(--cell) + var(--gap)));
   top: calc(var(--y) * (var(--cell) + var(--gap)));
   cursor: var(--cursor, grab);
-  pointer-events: auto;
+  pointer-events: none;
   touch-action: none;
   transition: transform var(--motion-fast) var(--motion-ease);
+}
+
+/* Мышь и палец ловит сама фигура (подложка), а не её рамка: у ската пустые углы — не он. */
+.hold__item .hold__underlay path {
+  pointer-events: fill;
+  touch-action: none;
+}
+
+/* Окошко предмета: над рыбой по центру (в верхних рядах — под ней), не выходя за сетку. */
+.hold__board .item-tip {
+  --step: calc(var(--cell) + var(--gap));
+  position: absolute;
+  z-index: 3;
+  left: clamp(
+    calc(-12 * var(--u)),
+    calc(var(--x, 0) * var(--step) + (var(--w, 1) * var(--step) - var(--gap)) / 2 - var(--tip-w, 0px) / 2),
+    calc(100% + 12 * var(--u) - var(--tip-w, 0px))
+  );
+  bottom: calc(100% - var(--y, 0) * var(--step) + var(--space-sm));
+  /* По самой длинной строке; --tip-w — эта же ширина для расчёта места, ставит holdPanel.ts. */
+  width: max-content;
+}
+
+.hold__board .item-tip.is-below {
+  top: calc((var(--y, 0) + var(--h, 1)) * var(--step) - var(--gap) + var(--space-sm));
+  bottom: auto;
 }
 
 .hold__item:hover {
   transform: translateY(calc(-2 * var(--u)));
 }
 
-.hold__item.is-selected .hold__piece-cell {
-  background: var(--color-place-ok);
-}
-
-/* Рыба легла в трюм: опускается сверху и «оседает». */
 .hold__item.is-new {
   animation: piece-in var(--motion-slower) var(--motion-ease);
 }
@@ -1726,7 +1995,12 @@ button {
   opacity: 0;
 }
 
-.hold.is-dragging .hold__item {
+/* Рыбу несут — на её месте пусто. */
+.hold__piece.is-lifted {
+  visibility: hidden;
+}
+
+.hold.is-dragging .hold__underlay path {
   pointer-events: none;
 }
 
@@ -1807,20 +2081,6 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
-}
-
-.hold__actions {
-  visibility: hidden;
-  opacity: 0;
-  transition:
-    opacity var(--motion-base) var(--motion-ease),
-    visibility 0s linear var(--motion-base);
-}
-
-.hold__actions.is-visible {
-  visibility: visible;
-  opacity: 1;
-  transition: opacity var(--motion-base) var(--motion-ease);
 }
 
 /* Закрыть (макет «Награда»: [B] ×). Как «Причал»/«Квесты», только зеркально: подложка small прижата к правому краю,

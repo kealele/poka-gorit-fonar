@@ -6,6 +6,7 @@ import { MemoryStorage } from '@core/deps';
 import { GameModel } from '@core/model/game';
 import { Controls } from '@game/input/controls';
 import { assetIds, assetUrl } from '../../assets/registry';
+import { hasUiAsset } from '../assetVars';
 import { button } from '../components/button';
 import { CursorHint } from '../components/cursorHint';
 import { Hint } from '../components/hint';
@@ -16,6 +17,7 @@ import { MoneyCounter } from '../components/moneyCounter';
 import { type PanelSkin, panel } from '../components/panel';
 import { Toasts } from '../components/toast';
 import { h } from '../dom';
+import { pieceUnderlay, type UnderlayKind } from '../screens/holdPanel';
 import { Hud } from '../screens/hud';
 import { TOKENS } from '../tokens';
 
@@ -63,7 +65,12 @@ export function mountShowcase(root: HTMLElement): void {
   section('hud', 'HUD', 'Кнопки HUD, хоткеи, иконки, деньги, полоса фонаря.', hudParts());
   section('panels', 'Панели', 'panel(skin): подложка back + чёрная front из Figma. Нет экспорта — запасная форма.', panels());
   section('hints', 'Подсказки и сообщения', 'Hint (внизу), CursorHint (у курсора), Toasts (плашки-сообщения).', hints());
-  section('hold', 'Трюм', 'Клетка: пустая / встанет / не встанет; рыба в клетках.', holdParts());
+  section(
+    'hold',
+    'Трюм',
+    'Клетка: пустая / встанет / не встанет; подложка под рыбой, которую несут (встанет / не встанет); подложка предмета — по редкости рыбы и для снаряжения.',
+    holdParts(),
+  );
   section(
     'screens',
     'Экраны',
@@ -347,28 +354,45 @@ function hints(): HTMLElement {
 function holdParts(): HTMLElement {
   const cell = (cls: string, note: string) =>
     h('div.ds__hud-cell', {}, h(`div.hold__cell${cls ? `.${cls}` : ''}.ds__cell`), h('div.type-caption.text-muted', {}, note));
-  const fishUrl = assetUrl('fish.herring');
+  const has = hasUiAsset('ui.hold.cell') ? '.has-cell' : '';
+  const piece = (kind: UnderlayKind, note: string, fish?: string) => {
+    const url = fish ? assetUrl(fish) : undefined;
+    return h(
+      'div.ds__hud-cell',
+      {},
+      h(
+        'div.hold__piece',
+        { style: '--w: 2; --h: 1' },
+        h('div.hold__cell', { style: { gridColumn: '1' } }),
+        h('div.hold__cell', { style: { gridColumn: '2' } }),
+        pieceUnderlay(
+          [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+          ],
+          kind,
+        ),
+        url ? h('img.hold__fish', { src: url, alt: '' }) : '',
+      ),
+      h('div.type-caption.text-muted', {}, note),
+    );
+  };
   return h(
-    'div.hold.is-open.ds__hold',
+    `div.hold.is-open${has}.ds__hold`,
     {},
     h(
       'div.ds__row',
       {},
       cell('', 'пустая'),
-      cell('is-ok', 'встанет'),
+      cell('is-ok', 'сюда встанет'),
       cell('is-bad', 'не встанет'),
-      h(
-        'div.ds__hud-cell',
-        {},
-        h(
-          'div.hold__piece',
-          { style: { '--w': '2', '--h': '1' } as unknown as Partial<CSSStyleDeclaration> },
-          h('div.hold__piece-cell', { style: { gridColumn: '1' } }),
-          h('div.hold__piece-cell', { style: { gridColumn: '2' } }),
-          fishUrl ? h('img.hold__fish', { src: fishUrl, alt: '' }) : h('div'),
-        ),
-        h('div.type-caption.text-muted', {}, 'рыба 2×1'),
-      ),
+      piece('ok', 'несут: встанет', 'fish.herring'),
+      piece('bad', 'несут: не встанет', 'fish.herring'),
+      piece('common', 'обычная', 'fish.herring'),
+      piece('uncommon', 'необычная', 'fish.pike'),
+      piece('rare', 'редкая', 'fish.ink-ray'),
+      piece('legendary', 'легендарная', 'fish.last-catch'),
+      piece('gear', 'снаряжение'),
     ),
   );
 }

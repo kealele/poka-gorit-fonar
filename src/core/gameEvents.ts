@@ -43,13 +43,13 @@ export interface GameEvents {
   'splash:gone': { id: number; reason: 'expired' | 'fished' };
 
   // --- Заброс ---
-  /** Поплавок полетел в точку на воде. inSplash — попал во всплеск. flightMs — когда приводнится. */
+  /** Крючок полетел в точку на воде. inSplash — попал во всплеск. flightMs — когда приводнится. */
   'cast:thrown': { x: number; y: number; inSplash: boolean; flightMs: number };
-  /** Поплавок приводнился. */
+  /** Крючок упал в воду. */
   'cast:landed': { x: number; y: number; inSplash: boolean };
   /** Заброс отменён (лодка тронулась — леска смотана, или свет погас). */
   'cast:cancelled': Record<string, never>;
-  /** В открытой воде не клюнуло — поплавок затих (можно сматывать). */
+  /** В открытой воде не клюнуло — вода у лески затихла (можно сматывать). */
   'cast:empty': Record<string, never>;
   /** Поклёвка → зум к воде, начало вываживания. */
   'fish:bite': { fishId: string; x: number; y: number; hpMax: number; timeMs: number };

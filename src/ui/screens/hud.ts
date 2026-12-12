@@ -46,6 +46,8 @@ export class Hud {
   private questsOn = false;
   /** Тап по воде через зону стика (телефон) — заброс; подключает main.ts. */
   onTap: (clientX: number, clientY: number) => void = () => {};
+  /** Рыбу бросили из трюма в воду — всплеск в сцене; подключает main.ts. */
+  onSplash: (clientX: number, clientY: number) => void = () => {};
 
   constructor(
     private readonly model: GameModel,
@@ -80,10 +82,14 @@ export class Hud {
         onPress: press('hold'),
       }),
     };
-    this.holdPanel = new HoldPanel(model, (open) => {
-      this.buttons.hold.classList.toggle('is-active', open);
-      this.el.classList.toggle('is-hold-open', open);
-    });
+    this.holdPanel = new HoldPanel(
+      model,
+      (open) => {
+        this.buttons.hold.classList.toggle('is-active', open);
+        this.el.classList.toggle('is-hold-open', open);
+      },
+      (x, y) => this.onSplash(x, y),
+    );
     this.loot = new LootWindow(model);
     this.summary = new NightSummary(model);
     this.finding = new FindingWindow(model);
@@ -188,6 +194,17 @@ export class Hud {
   isBlocking(): boolean {
     return (
       this.holdPanel.isOpen || this.loot.window.isOpen || this.summary.window.isOpen || this.finding.window.isOpen || this.pause.isOpen
+    );
+  }
+
+  /** Поверх моря открыт только трюм, и клик по воде его закроет (ПКМ — ещё и забросит). */
+  isOnlyHoldOpen(): boolean {
+    return (
+      this.holdPanel.closesBySea &&
+      !this.loot.window.isOpen &&
+      !this.summary.window.isOpen &&
+      !this.finding.window.isOpen &&
+      !this.pause.isOpen
     );
   }
 

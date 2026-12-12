@@ -90,10 +90,11 @@ export class SeaScene extends Phaser.Scene {
         // Пока камера едет к воде, штрих не начинается (иначе фигура «уплывает» из-под пальца).
         this.strokeReadyAt = this.time.now + this.cfg.biteZoom.inMs / Math.max(0.01, this.director.currentTimeScale);
       }),
-      ev.on('darkness:taken', () => this.tentacles.rise(this.model.sea.boat.x, this.model.sea.boat.y)),
+      ev.on('darkness:taken', () => this.tentacles.rise(this.model.sea.boat)),
       ev.on('night:started', () => this.tentacles.clear()),
     );
     this.events.on('fx:splash', (x: number, y: number, n: number) => this.director.splash(x, y, Math.min(1, n / 30)));
+    this.events.on('fx:drops', (x: number, y: number, n: number) => this.director.drops(x, y, n));
     this.events.on('fx:ring', (x: number, y: number, s: number) => {
       const c = this.cfg.splash;
       this.director.rings(x, y, 1, c.ringMs, c.ringScale * s, 'Sine.easeOut', 0.6);
@@ -159,8 +160,15 @@ export class SeaScene extends Phaser.Scene {
     const onUp = (e: PointerEvent) => {
       const d = down;
       down = null;
-      if (this.svc.ui.isBlocking()) return;
+      const ui = this.svc.ui;
       const isRmb = e.pointerType === 'mouse' && e.button === 2;
+      // Открыт трюм: нажатие по воде закрывает его, ПКМ — ещё и забрасывает. Нажатие должно начаться на воде (d).
+      if (ui.isBlocking()) {
+        if (!ui.isOnlyHoldOpen() || d?.id !== e.pointerId) return;
+        ui.closeHold();
+        if (isRmb) this.castAtClient(e.clientX, e.clientY);
+        return;
+      }
       const isTap =
         e.pointerType !== 'mouse' &&
         d?.id === e.pointerId &&
@@ -174,12 +182,21 @@ export class SeaScene extends Phaser.Scene {
     const onLeave = () => {
       this.cursor = null;
     };
-    const onTap = (x: number, y: number) => this.castAtClient(x, y);
+    const onTap = (x: number, y: number) => {
+      const ui = this.svc.ui;
+      if (ui.isOnlyHoldOpen()) ui.closeHold();
+      else if (!ui.isBlocking()) this.castAtClient(x, y);
+    };
+    const onSplash = (x: number, y: number) => {
+      const p = this.toWorld(x, y);
+      this.director.splash(p.x, p.y, this.cfg.splash.discardStrength);
+    };
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointerup', onUp);
     canvas.addEventListener('pointermove', onMove);
     canvas.addEventListener('pointerleave', onLeave);
     this.game.events.on('ui:tap', onTap);
+    this.game.events.on('ui:splash', onSplash);
 
     // Вываживание: штрих ЛКМ / пальцем (pointer events, coalesced — без пропусков при низком FPS).
     this.stroke = new StrokeCapture(
@@ -203,6 +220,7 @@ export class SeaScene extends Phaser.Scene {
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerleave', onLeave);
       this.game.events.off('ui:tap', onTap);
+      this.game.events.off('ui:splash', onSplash);
     });
   }
 
@@ -220,7 +238,7 @@ export class SeaScene extends Phaser.Scene {
     const sea = this.model.sea;
     const b = sea.boat;
 
-    // Камера: в море — за лодкой с опережением; на вываживании — на воде между лодкой и поплавком.
+    // Камера: в море — за лодкой с опережением; на вываживании — на воде между лодкой и точкой заброса.
     const cc = this.cfg.camera;
     let tx: number;
     let ty: number;
@@ -264,7 +282,12 @@ export class SeaScene extends Phaser.Scene {
     const dock = this.toClient(this.model.world.dock.x, this.model.world.dock.y);
     ui.dockMarker(dock.x, dock.y, this.model.world.metersToDock(sea.boat));
     const c = this.cursor;
-    if (!c || sea.phase !== 'sail' || sea.dark || ui.isBlocking()) {
+    if (!c || sea.phase !== 'sail' || sea.dark || (ui.isBlocking() && !ui.isOnlyHoldOpen())) {
+      ui.cursorHint(null);
+      return;
+    }
+    // Трюм мог выехать под неподвижную мышь: подсказка — только если под курсором вода, а не панель.
+    if (ui.isOnlyHoldOpen() && document.elementFromPoint(c.x, c.y) !== this.game.canvas) {
       ui.cursorHint(null);
       return;
     }
@@ -317,7 +340,7 @@ export class SeaScene extends Phaser.Scene {
     const f = lantern.fraction;
     let radius = c.radiusLow + (c.radiusFull - c.radiusLow) * f ** c.power;
     if (sea.dark) radius = c.radiusLow * c.darkRadiusK * (0.75 + 0.25 * Math.sin(this.timeSec * 9) * Math.sin(this.timeSec * 3.7));
-    if (sea.phase === 'ended' && sea.summary?.reason === 'lost') radius = 0;
+    if (sea.phase === 'ended' && sea.summary?.reason === 'lost') radius = this.cfg.tentacles.emberRadius * this.tentacles.ember;
     const flicker = f < this.model.balance.lantern.lowFraction || sea.dark ? c.flickerLow : c.flicker;
     const lead = c.leadPx * b.speedFraction;
     const dir = { x: Math.cos(b.heading), y: Math.sin(b.heading) };

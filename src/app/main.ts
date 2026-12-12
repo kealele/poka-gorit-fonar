@@ -91,10 +91,13 @@ async function main(): Promise<void> {
       cursorHint: (p, dim) => hud.cursorHint.set(p, dim),
       dockMarker: (x, y, m) => hud.dockPointer.update(x, y, m),
       isBlocking: () => hud.isBlocking(),
+      isOnlyHoldOpen: () => hud.isOnlyHoldOpen(),
+      closeHold: () => hud.holdPanel.setOpen(false),
     },
   });
 
   hud.onTap = (x, y) => game.events.emit('ui:tap', x, y);
+  hud.onSplash = (x, y) => game.events.emit('ui:splash', x, y);
 
   // Вываживание: курсор — крючок (над водой), после боя — снова стрелка.
   model.events.on('fish:bite', () => setCursorHook(true));

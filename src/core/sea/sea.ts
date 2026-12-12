@@ -19,7 +19,7 @@ import type { World } from '../world/world';
  *
  * Фазы:
  *  - sail — плывём (можно забросить);
- *  - cast — поплавок летит / ждёт поклёвки (лодка тормозит; движение отменяет заброс);
+ *  - cast — крючок летит / ждёт поклёвки (лодка тормозит; движение отменяет заброс);
  *  - reel — вываживание (лодка стоит);
  *  - loot — окно улова или рыба «в руке» (лодка стоит);
  *  - ended — ночь закончена (вернулся или погиб), ждём «Новая ночь».
@@ -246,7 +246,7 @@ export class Sea {
     const c = this.cast;
     if (!c) return;
     if (c.stage === 'flying' && this.timeMs >= c.landAtMs) {
-      // Всплеск мог исчезнуть, пока летел поплавок.
+      // Всплеск мог исчезнуть, пока летел крючок.
       const splash = c.splashId !== null ? this.splashes.items.find((s) => s.id === c.splashId) : undefined;
       const inSplash = !!splash;
       const plan = planBite(inSplash, this.h.rng, this.b);

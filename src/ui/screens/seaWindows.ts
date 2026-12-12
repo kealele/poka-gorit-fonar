@@ -92,7 +92,7 @@ export class NightSummary {
         this.window.el.classList.toggle('is-lost', lost);
         // После щупалец и затемнения — с задержкой, чтобы анимация успела (anim/config: night).
         window.clearTimeout(this.timer);
-        this.timer = window.setTimeout(() => this.window.open(), lost ? 3000 : 600);
+        this.timer = window.setTimeout(() => this.window.open(), lost ? 4000 : 600);
       }),
       model.events.on('night:started', () => {
         window.clearTimeout(this.timer);

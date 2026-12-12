@@ -125,14 +125,6 @@ const DRAWERS: Record<PlaceholderStyle, Drawer> = {
     plank(w * 0.5, h * 0.12, w * 0.4, 1.4);
     g.fillStyle(0x15100b, 1).fillCircle(w * 0.62, h * 0.55, 18);
   },
-  float(g, w, h) {
-    const r = Math.min(w, h) / 2 - 2;
-    g.fillStyle(0xffffff, 1).fillCircle(w / 2, h / 2, r);
-    g.fillStyle(0xd8342c, 1)
-      .slice(w / 2, h / 2, r, Math.PI, 0, false)
-      .fillPath();
-    g.lineStyle(2, 0x111111, 1).strokeCircle(w / 2, h / 2, r);
-  },
   finding(g, w, h) {
     // Бутылка с запиской, нос вправо.
     g.fillStyle(0x6fa58c, 0.85).fillRoundedRect(w * 0.12, h * 0.3, w * 0.56, h * 0.4, 10);
@@ -142,29 +134,10 @@ const DRAWERS: Record<PlaceholderStyle, Drawer> = {
     g.fillStyle(0xffffff, 0.6).fillRect(w * 0.16, h * 0.33, w * 0.4, 3);
   },
   tentacle(g, w, h) {
-    // Вертикальное щупальце: основание внизу, сужается кверху.
-    const pts: { x: number; y: number }[] = [];
-    const steps = 24;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const y = h - t * h;
-      const half = (w * 0.45 * (1 - t) ** 0.8 + 3) * 1;
-      const sway = Math.sin(t * 5) * w * 0.12 * t;
-      pts.push({ x: w / 2 + sway - half, y });
-    }
-    for (let i = steps; i >= 0; i--) {
-      const t = i / steps;
-      const y = h - t * h;
-      const half = w * 0.45 * (1 - t) ** 0.8 + 3;
-      const sway = Math.sin(t * 5) * w * 0.12 * t;
-      pts.push({ x: w / 2 + sway + half, y });
-    }
-    g.fillStyle(0x140f18, 1).fillPoints(V(pts), true);
+    // Прямое щупальце: основание слева, кончик справа, присоски снизу (изгибает его view/tentacles.ts).
+    g.fillStyle(0x140f18, 1).fillTriangle(0, h * 0.06, w, h / 2, 0, h * 0.94);
     g.fillStyle(0x3a2f45, 0.9);
-    for (let i = 2; i < steps - 3; i += 2) {
-      const t = i / steps;
-      g.fillCircle(w / 2 + Math.sin(t * 5) * w * 0.12 * t + w * 0.12 * (1 - t), h - t * h, 5 * (1 - t) + 2);
-    }
+    for (let t = 0.04; t < 0.85; t += 0.07) g.fillCircle(w * t, h * (0.5 + 0.28 * (1 - t)), h * 0.07 * (1 - t) + 1);
   },
 };
 

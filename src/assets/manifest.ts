@@ -9,7 +9,7 @@
  */
 
 /** Как рисовать заглушку: простая форма кодом (src/game/view/placeholders.ts) вместо прямоугольника с крестом. */
-export type PlaceholderStyle = 'boat' | 'dock' | 'island' | 'rock' | 'wreck' | 'float' | 'finding' | 'tentacle';
+export type PlaceholderStyle = 'boat' | 'dock' | 'island' | 'rock' | 'wreck' | 'finding' | 'tentacle';
 
 export interface PlaceholderSpec {
   /** Размер заглушки, px (в координатах дизайна 1920×900). */
@@ -67,6 +67,12 @@ const wreck = (file: string | null): AssetEntry => ({
   kind: 'image',
   file,
   placeholder: { width: 256, height: 256, label: 'Обломки', style: 'wreck' },
+});
+const tentacle = (file: string | null): AssetEntry => ({
+  kind: 'image',
+  file,
+  worldSize: 640,
+  placeholder: { width: 640, height: 120, label: 'Щупальце', style: 'tentacle' },
 });
 
 export const MANIFEST = {
@@ -138,14 +144,26 @@ export const MANIFEST = {
   'world.wreck.4': wreck('world/wrecks/wreck4.webp'),
   'world.wreck.5': wreck('world/wrecks/wreck5.webp'),
   'world.wreck.6': wreck('world/wrecks/wreck6.webp'),
-  'world.float': { kind: 'image', file: null, worldSize: 34, placeholder: { width: 34, height: 34, label: 'Поплавок', style: 'float' } },
-  'world.finding': { kind: 'image', file: null, worldSize: 64, placeholder: { width: 64, height: 64, label: 'Находка', style: 'finding' } },
-  'world.tentacle': {
+  // Находка — бутылка с запиской (автор, 2026-12-12), одна на все находки. Цепочка: cutout-chroma.py
+  // assets/source/world/bottle.jpeg → bottle.png → optimize-image.py --max 160 --quality 95. Крупнее 160 не делать:
+  // в мире она 64 px, и без mipmap сильно уменьшенная текстура рябит по краям.
+  'world.finding': {
     kind: 'image',
-    file: null,
-    worldSize: 520,
-    placeholder: { width: 120, height: 520, label: 'Щупальце', style: 'tentacle' },
+    file: 'world/finding1.webp',
+    worldSize: 64,
+    placeholder: { width: 64, height: 64, label: 'Находка', style: 'finding' },
   },
+  // Щупальца — 3 варианта (автор, 2026-12-12): ПРЯМЫЕ, основание слева, кончик справа, присоски снизу — изгиб и движение
+  // делает игра (src/game/view/tentacles.ts). Цепочка: python scripts/cutout-chroma.py assets/source/world/tentacles.jpeg
+  //   assets/source/world/tentacles.png --min-part 2000 → python scripts/make-tentacles.py
+  //   assets/source/world/tentacles.png assets/world/tentacles/tentacle --count 3
+  // tentacle-glow.N — свечение бирюзовых пятен того же щупальца (пульсирует). worldSize — длина в мире.
+  'world.tentacle.1': tentacle('world/tentacles/tentacle1.webp'),
+  'world.tentacle.2': tentacle('world/tentacles/tentacle2.webp'),
+  'world.tentacle.3': tentacle('world/tentacles/tentacle3.webp'),
+  'world.tentacle-glow.1': { kind: 'image', file: 'world/tentacles/tentacle1-glow.webp' },
+  'world.tentacle-glow.2': { kind: 'image', file: 'world/tentacles/tentacle2-glow.webp' },
+  'world.tentacle-glow.3': { kind: 'image', file: 'world/tentacles/tentacle3-glow.webp' },
 
   // ---------- Интерфейс (SVG из Figma, assets/ui/blocks) ----------
   // Панели: back-* — полупрозрачная подложка, front-* — чёрная панель (рваный край).
@@ -200,10 +218,10 @@ export const MANIFEST = {
   'ui.lantern.mask': ui('ui/lantern/frame-mask.webp'),
   /** Маска стёкол фонаря: под ней светится стекло и горит огонь (металл рамы — сверху). */
   'ui.lantern.glass': ui('ui/lantern/lantern-glass.webp'),
-  /** Деревянная панель трюма без клеток (460×656). */
-  'ui.hold.wood': ui(null),
-  /** Клетка трюма (64×64). */
-  'ui.hold.cell': ui(null),
+  /** Деревянная панель трюма без клеток (автор, 2026-12-12): 473×670 — панель 460×656 с запасом под рваный край. */
+  'ui.hold.wood': ui('ui/blocks/inventory/inventory-texture.png'),
+  /** Клетка трюма (автор, 2026-12-12): 68×68 — клетка 64×64 с запасом 2 px под рваный край. */
+  'ui.hold.cell': ui('ui/blocks/inventory/item-slot.svg'),
   /** Стрелка указателя на причал (≈ 29×32, смотрит вправо). */
   'ui.dock.arrow': ui(null),
 

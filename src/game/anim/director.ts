@@ -65,7 +65,7 @@ export class AnimationDirector {
     events: Emitter<GameEvents>,
     private readonly rig: CameraRig,
     private readonly cfg: () => AnimConfig,
-    /** Где «фокус» действия (поплавок / рыба) в мировых координатах. */
+    /** Где «фокус» действия (место заброса / рыба) в мировых координатах. */
     private readonly focus: () => { x: number; y: number },
   ) {
     ensureFxTextures(scene);
@@ -84,7 +84,8 @@ export class AnimationDirector {
         const f = this.focus();
         this.splash(f.x, f.y, 0.7);
       }),
-      events.on('cast:landed', (e) => this.splash(e.x, e.y, 0.5)),
+      // Крючок лёгкий: несколько капель; волны вокруг лески рисует CastView.
+      events.on('cast:landed', (e) => this.drops(e.x, e.y, this.cfg().cast.landDrops)),
       events.on('fish:bite', () => this.zoomToWater()),
       events.on('fish:caught', () => this.zoomBack()),
       events.on('fish:escaped', () => this.zoomBack()),
@@ -160,6 +161,11 @@ export class AnimationDirector {
     const c = this.cfg().splash;
     this.burst(x, y, Math.round(c.particles * (0.5 + strength)), c.speed);
     this.rings(x, y, c.rings, c.ringMs, c.ringScale, 'Sine.easeOut', 0.7);
+  }
+
+  /** Только капли, без кругов (крючок, поклёвка). */
+  drops(x: number, y: number, n: number): void {
+    this.burst(x, y, n, this.cfg().splash.speed);
   }
 
   zoomToWater(): void {
