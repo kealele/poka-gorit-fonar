@@ -18,6 +18,8 @@ description: "Заменить или добавить картинку/икон
 - **Море:** бесшовный тайл `assets/world/water-tile.webp` из `assets/source/water.png` — `python scripts/make-water-tile.py
   assets/source/water.png assets/world/water-tile.webp` (вырез из центра, выравнивание света, сшивка краёв, 1024 px).
   Оживляет его шейдер `src/game/view/seaShaders.ts`; параметры — `anim/config.ts` → `water`.
+- **Подводный мир** (`world.depths`): один рисунок 16:9, куски — `src/content/depths.ts`. Замена той же композиции: `python scripts/make-depths.py
+  assets/source/world/undersea.png assets/world/depths.webp`, напечатанный `base` — в `depths.ts`. Вид — `anim/config.ts` → `water.depths`.
 - **Иллюстрации рыб** — WebP в `assets/fish/` (оригиналы PNG — `assets/source/fish/`). Новая рыба: PNG в source, WebP —
   `python -c "from PIL import Image; Image.open('src.png').save('dst.webp','WEBP',quality=88,method=6)"`.
 - **Кадровая анимация вместо статики:** `kind: 'spritesheet', frame: {width, height}, anims: { idle: { frames: [0,1,2], frameRate: 8 } }` —

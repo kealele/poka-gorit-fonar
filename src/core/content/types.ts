@@ -145,6 +145,39 @@ export type HazardShape = readonly (readonly [number, number, number])[];
 /** Формы препятствий по видам (rock, wreck): по одной на вариант картинки, в порядке реестра. */
 export type HazardShapes = Readonly<Partial<Record<'rock' | 'wreck', readonly HazardShape[]>>>;
 
+/** Кусок рисунка подводного мира: [лево, верх, право, низ], px рисунка (DepthsDef.artSize). */
+export type DepthArt = readonly [number, number, number, number];
+
+/** Крупная подводная сцена: в море одна, место — как у PlaceDef (угол от острова, секунды хода от причала). */
+export interface DepthSceneDef {
+  id: string;
+  art: DepthArt;
+  angleDeg: number;
+  radiusSec: number;
+  /** Насколько ярче остальных показать (тусклые места рисунка); по умолчанию 1. */
+  power?: number;
+}
+
+/** Подводная мелочь: повторяется в разных местах моря. */
+export interface DepthScatterDef {
+  id: string;
+  art: DepthArt;
+  /** Плывёт (косяк рыб): куда (градусы, 0 — вправо, 90 — вниз), сколько px мира и за сколько секунд; потом снова. */
+  swim?: { dirDeg: number; distance: number; seconds: number };
+}
+
+/** Подводный мир, который проглядывает сквозь воду (src/content/depths.ts, расстановка — core/world/depths.ts). */
+export interface DepthsDef {
+  /** Размер рисунка, в px которого заданы куски (не размер файла). */
+  artSize: readonly [number, number];
+  /** Сколько px мира в одном px рисунка. */
+  scale: number;
+  /** Цвет пустой воды на рисунке, 0..1: от него считается, что светлее и что темнее воды. */
+  base: readonly [number, number, number];
+  scenes: readonly DepthSceneDef[];
+  scatter: { cell: number; chance: number; seed: number; gap: number; items: readonly DepthScatterDef[] };
+}
+
 export interface GameContent {
   fish: readonly FishDef[];
   zones: readonly ZoneDef[];
@@ -158,6 +191,8 @@ export interface GameContent {
   island: IslandDef;
   /** Форма скал и обломков для столкновений (по вариантам картинок). Нет — препятствие — круг. */
   hazardShapes?: HazardShapes;
+  /** Что проглядывает под водой. Нет — вода пустая. */
+  depths?: DepthsDef;
   /** Формы трюма: 'start' — стартовая; улучшения лодки ссылаются на свои формы через эффект holdShape. */
   holds: Readonly<Record<string, CellShape>>;
 }

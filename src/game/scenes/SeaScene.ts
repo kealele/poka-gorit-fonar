@@ -1,5 +1,8 @@
+import { DEPTHS } from '@content/depths';
+import { DepthMap, swimAt } from '@core/world/depths';
 import { TOKENS } from '@ui/tokens';
 import * as Phaser from 'phaser';
+import { assetEntry } from '../../assets/registry';
 import { CameraRig } from '../anim/cameraRig';
 import { pick } from '../anim/config';
 import { AnimationDirector, ensureFxTextures } from '../anim/director';
@@ -9,7 +12,7 @@ import { BoatView, DEPTH } from '../view/boatView';
 import { CastView } from '../view/castView';
 import { ReelView } from '../view/reelView';
 import { SeaObjects } from '../view/seaObjects';
-import { LightLayer, rgb, WaterLayer } from '../view/seaShaders';
+import { type BoilSpot, DEPTH_SLOTS, type DepthsParams, LightLayer, rgb, WaterLayer } from '../view/seaShaders';
 import { type SwellWave, waveUniform } from '../view/swell';
 import { Tentacles } from '../view/tentacles';
 import { SCENES } from './BootScene';
@@ -28,6 +31,8 @@ export class SeaScene extends Phaser.Scene {
   private rig!: CameraRig;
   private director!: AnimationDirector;
   private water!: WaterLayer;
+  private depths: DepthMap | null = null;
+  private boilSpots: BoilSpot[] = [];
   private light!: LightLayer;
   private boat!: BoatView;
   private objects!: SeaObjects;
@@ -56,7 +61,9 @@ export class SeaScene extends Phaser.Scene {
   create(): void {
     this.svc = services(this);
     ensureFxTextures(this);
-    this.water = new WaterLayer(this, 'world.water');
+    this.water = new WaterLayer(this, 'world.water', 'world.depths');
+    // Нет рисунка подводного мира — вода просто пустая (заглушка под водой не нужна).
+    this.depths = assetEntry('world.depths')?.file ? new DepthMap(this.model.world, DEPTHS) : null;
     this.water.obj.setDepth(DEPTH.water);
     this.objects = new SeaObjects(this, this.model, () => this.cfg);
     this.boat = new BoatView(this, () => this.cfg);
@@ -271,6 +278,7 @@ export class SeaScene extends Phaser.Scene {
     this.reel.update(dt * ts);
     this.tentacles.update(dt * ts);
     this.stroke.setEnabled(sea.phase === 'reel');
+    this.boilSpots = this.objects.boilSpots(view);
     this.updateLight(view);
     this.updateWater(view);
     this.updateUi();
@@ -302,6 +310,7 @@ export class SeaScene extends Phaser.Scene {
   private updateWater(view: Phaser.Geom.Rectangle): void {
     const w = this.model.world;
     const c = this.cfg.water;
+    const f = this.cfg.fishSpot;
     const fogRing = w.rings[w.rings.length - 1];
     const fogInner = fogRing?.inner ?? w.edgeRadius;
     const limit = this.model.sea.reachLimit();
@@ -322,8 +331,39 @@ export class SeaScene extends Phaser.Scene {
       waves: this.swellWaves().map(waveUniform),
       steep: c.steep,
       crest: c.crest,
+      depths: this.depthsParams(view),
+      boil: {
+        spots: this.boilSpots,
+        time: this.timeSec * f.boilSpeed,
+        push: f.push,
+        shiver: f.shiver,
+        rim: f.rim,
+        bubbles: f.bubbles,
+        cloud: f.cloud,
+        color: rgb(TOKENS.color.crest),
+      },
     };
     this.water.fit(view, this.timeSec);
+  }
+
+  /** Подводный мир под видимой частью моря: дно отстаёт от поверхности (параллакс) — вода кажется глубокой. */
+  private depthsParams(view: Phaser.Geom.Rectangle): DepthsParams {
+    const c = this.cfg.water.depths;
+    const eye = { x: view.centerX, y: view.centerY, hw: view.width / 2, hh: view.height / 2 };
+    const [aw, ah] = DEPTHS.artSize;
+    const items = (this.depths?.visible(eye, c.parallax, DEPTH_SLOTS) ?? []).map((s) => {
+      const swim = swimAt(s, this.timeSec);
+      const [x0, y0, x1, y1] = s.art;
+      return {
+        box: [s.screen.x + swim.dx, s.screen.y + swim.dy, s.hw, s.hh] as const,
+        art: [(s.flip ? x1 : x0) / aw, y0 / ah, (s.flip ? x0 : x1) / aw, y1 / ah] as const,
+        alpha: swim.alpha * s.power,
+      };
+    });
+    const [r, g, b] = DEPTHS.base;
+    const base = [r * c.sink, g * c.sink, b * c.sink] as const;
+    const { gain, veil, murk, murkSize, refract, ripple, feather } = c;
+    return { base, items, gain, veil, murk, murkSize, refract, ripple, feather };
   }
 
   /** Свет фонаря причала из конфига анимаций (правится вживую в отладке). */
@@ -358,6 +398,8 @@ export class SeaScene extends Phaser.Scene {
       warmAmount: c.warmAmount * (sea.dark ? 0.3 : 0.4 + 0.6 * f),
       flicker,
       lamp: { ...this.objects.lamp, ...this.dockLamp() },
+      spots: this.boilSpots,
+      spotsSeen: this.cfg.fishSpot.night,
     };
     this.light.fit(view, this.timeSec);
   }

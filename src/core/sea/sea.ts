@@ -440,6 +440,13 @@ export class Sea {
     this.departed = true;
   }
 
+  /** Отладка: поставить лодку в точку моря (к подводной сцене). */
+  debugPlace(x: number, y: number): void {
+    if (this.phase === 'ended') return;
+    this.boat.place(x, y, Math.PI / 2);
+    this.departed = true;
+  }
+
   /** Активные всплески (для сцены). */
   get activeSplashes(): readonly Splash[] {
     return this.splashes.items;

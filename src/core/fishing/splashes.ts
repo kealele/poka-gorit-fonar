@@ -88,10 +88,11 @@ export class SplashField {
       const r = c.spawnRing[0] + (c.spawnRing[1] - c.spawnRing[0]) * Math.sqrt(this.rng());
       const p = { x: around.x + Math.cos(a) * r, y: around.y + Math.sin(a) * r };
       if (!world.isOpenWater(p, c.radius + 40)) continue;
-      if (world.distanceToDock(p) < this.b.world.dockLeaveRadius) continue;
+      // Рыба — не у самого причала: до края места нужно проплыть.
+      if (world.distanceToDock(p) < c.minDockSec * this.b.boat.maxSpeed + c.radius) continue;
       const zone = world.zoneAt(p);
       if (!unlocked(zone.id)) continue;
-      if (this.list.some((s) => dist(s, p) < c.radius * 4)) continue;
+      if (this.list.some((s) => dist(s, p) < c.spacing)) continue;
       const [lo, hi] = c.lifetimeSec;
       const s: Splash = {
         id: this.nextId++,

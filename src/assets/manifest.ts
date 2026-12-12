@@ -84,6 +84,15 @@ export const MANIFEST = {
   // Море — бесшовный тайл 1024 из оригинала assets/source/water.png (решение автора 2026-12-09: тайл + шейдер):
   // python scripts/make-water-tile.py assets/source/water.png assets/world/water-tile.webp
   'world.water': { kind: 'image', file: 'world/water-tile.webp' },
+  // Силуэты рыб сверху для рыбных мест — голова вправо, белая форма (цвет тени задаёт игра). Нарисованы скриптом:
+  // python scripts/make-fish-shadows.py assets/world/fish-shadows/shadow. Свои — вместо файлов; новая форма — ещё строка.
+  'world.fish-shadow.1': { kind: 'image', file: 'world/fish-shadows/shadow1.webp' },
+  'world.fish-shadow.2': { kind: 'image', file: 'world/fish-shadows/shadow2.webp' },
+  'world.fish-shadow.3': { kind: 'image', file: 'world/fish-shadows/shadow3.webp' },
+  // Подводный мир (автор, 2026-12-12) — проглядывает сквозь воду, рисует шейдер воды. Один рисунок на все сцены: какой
+  // кусок где лежит — src/content/depths.ts. Заменил рисунок (та же композиция, 16:9) — перезапусти и перепиши base:
+  // python scripts/make-depths.py assets/source/world/undersea.png assets/world/depths.webp
+  'world.depths': { kind: 'image', file: 'world/depths.webp' },
   // Объекты моря — экспорт автора (PNG с прозрачным фоном, лодка СТРОГО СВЕРХУ, решение 2026-12-09); где файла нет — заглушки кодом.
   // Оригиналы PNG — assets/source/world/, в игру идут WebP: python scripts/optimize-image.py <png> <webp> --quality 92
   // facing — куда смотрит нос на картинке (градусы, 0 — вправо, −90 — вверх); worldSize — размер в мире по длинной стороне.

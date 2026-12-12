@@ -1,6 +1,8 @@
+import { DEPTHS } from '@content/depths';
 import type { GameEvents } from '@core/gameEvents';
 import type { GameModel } from '@core/model/game';
 import type { AttemptLog } from '@core/reel/attemptLog';
+import { DepthMap } from '@core/world/depths';
 import type { AnimTuning } from '@game/anim/config';
 import { missingAssets } from '../../assets/registry';
 import { h } from '../dom';
@@ -58,6 +60,9 @@ export class DebugPanel {
     const probe = <K extends keyof GameEvents>(label: string, type: K, payload: GameEvents[K]) =>
       btn(label, () => model.events.emit(type, payload));
 
+    // Подводные сцены по кругу: лодка встаёт чуть ниже середины сцены, чтобы не закрывать её.
+    const sights = new DepthMap(model.world, DEPTHS).scenes;
+    let sight = 0;
     const missing = missingAssets();
     this.el = h(
       'aside.debug',
@@ -89,6 +94,12 @@ export class DebugPanel {
             model.debugUnlockAll = !model.debugUnlockAll;
           }),
           ...model.world.rings.map((r) => btn(`→ ${r.zone.name}`, () => model.sea.debugTeleport(r.zone.id))),
+          btn('→ Следующая подводная сцена', () => {
+            const s = sights[sight++ % sights.length];
+            if (!s) return;
+            model.debugUnlockAll = true;
+            model.sea.debugPlace(s.x, s.y + 150);
+          }),
         ),
         h(
           'div.debug__row',

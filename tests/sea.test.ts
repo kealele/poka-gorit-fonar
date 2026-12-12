@@ -553,12 +553,33 @@ describe('Ночь в море', () => {
     expect(m.world.zoneAt(m.sea.boat).id).toBe('shallows');
   });
 
+  it('у причала рыбных мест нет: до края ближайшего — не меньше 10 с полного хода', () => {
+    const min = BALANCE.splashes.minDockSec * BALANCE.boat.maxSpeed;
+    expect(BALANCE.splashes.minDockSec).toBeGreaterThanOrEqual(10);
+    for (const seed of [1, 2, 3, 4]) {
+      const { m } = makeModel(seed);
+      m.startNight();
+      let seen = 0;
+      // Стоим у причала, потом плывём в море.
+      for (let t = 0; t < 25000; t += 50) {
+        m.setMove(0, t < 5000 ? 0 : 1);
+        m.update(50);
+        for (const s of m.sea.splashes.items) {
+          expect(m.world.distanceToDock(s) - s.r).toBeGreaterThanOrEqual(min);
+          seen++;
+        }
+      }
+      expect(seen).toBeGreaterThan(0);
+    }
+  });
+
   it('всплески появляются вокруг лодки в открытых зонах и исчезают со временем', () => {
     const { m } = makeModel(3);
     m.startNight();
     m.sea.debugTeleport('shallows');
     run(m, 3000);
-    const items = m.sea.splashes.items;
+    // Копия: список живой, новые всплески дописываются в него же.
+    const items = [...m.sea.splashes.items];
     expect(items.length).toBeGreaterThan(2);
     for (const s of items) expect(m.isZoneUnlocked(s.zoneId)).toBe(true);
     run(m, BALANCE.splashes.lifetimeSec[1] * 1000 + 500, 250);

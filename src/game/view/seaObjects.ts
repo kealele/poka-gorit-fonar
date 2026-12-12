@@ -1,14 +1,15 @@
 import { HAZARD_OUTLINES } from '@content/hazardShapes';
 import { PIER_PROFILE } from '@content/pierShape';
-import type { Splash } from '@core/fishing/splashes';
 import type { GameModel } from '@core/model/game';
 import type { Hazard } from '@core/world/world';
 import { hex, TOKENS } from '@ui/tokens';
 import * as Phaser from 'phaser';
 import { assetEntry, assetVariants } from '../../assets/registry';
-import { type AnimConfig, pick } from '../anim/config';
-import { FX_RING_RADIUS, FX_SOFT_SIZE, FX_TEXTURES } from '../anim/director';
+import type { AnimConfig } from '../anim/config';
+import { FX_TEXTURES } from '../anim/director';
 import { DEPTH } from './boatView';
+import { FishSpotView, isSeen } from './fishSpot';
+import { BOIL_SLOTS, type BoilSpot } from './seaShaders';
 import { makeVisual } from './visual';
 import { WaterRims } from './waterRim';
 
@@ -23,13 +24,13 @@ function fitTo(obj: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, id: st
 
 /**
  * Неподвижные и живые объекты моря: остров с деревней, причал, скалы и обломки (создаются только рядом с камерой),
- * находки (покачиваются и поблёскивают), всплески — рыбные места (кольца, прыжки капель, свечение),
+ * находки (покачиваются и поблёскивают), всплески — рыбные места (FishSpotView: тени рыб; бурлит шейдер воды),
  * светящиеся частицы-атмосфера. Всё читает модель; анимации — по anim/config.ts.
  */
 export class SeaObjects {
   private readonly hazardViews = new Map<string, Phaser.GameObjects.Container>();
   private readonly findingViews = new Map<string, Phaser.GameObjects.Container>();
-  private readonly spotViews = new Map<number, SpotView>();
+  private readonly spotViews = new Map<number, FishSpotView>();
   private readonly specks: Phaser.GameObjects.Particles.ParticleEmitter;
   /** Каёмка воды вокруг скал, обломков и пирса (вместо пульсирующих кругов). */
   private readonly rims: WaterRims;
@@ -104,7 +105,7 @@ export class SeaObjects {
       v.y = (v.getData('y') as number) + Math.sin(this.t * 1.3 + k) * 4;
       v.rotation = Math.sin(this.t * 0.9 + k) * 0.18;
     }
-    this.syncSpots(dtMs * timeScale);
+    this.syncSpots(dtMs * timeScale, view);
     this.rims.update(dtMs, timeScale, view);
     // Атмосфера: искры вокруг видимой области.
     const a = this.cfg().ambient;
@@ -203,121 +204,40 @@ export class SeaObjects {
 
   // ---------- Всплески ----------
 
-  private syncSpots(dtMs: number): void {
+  private syncSpots(dtMs: number, view: Phaser.Geom.Rectangle): void {
+    const sea = this.model.sea;
     const live = new Set<number>();
-    for (const s of this.model.sea.activeSplashes) {
+    for (const s of sea.activeSplashes) {
       live.add(s.id);
-      let v = this.spotViews.get(s.id);
-      if (!v) {
-        v = new SpotView(this.scene, s, this.cfg);
-        this.spotViews.set(s.id, v);
-      }
-      v.update(dtMs);
+      if (!this.spotViews.has(s.id)) this.spotViews.set(s.id, new FishSpotView(this.scene, s, this.cfg));
     }
+    const hull = sea.boat.hullCircles();
+    const cast = sea.cast;
     for (const [id, v] of this.spotViews) {
-      if (!live.has(id)) {
-        v.vanish();
-        this.spotViews.delete(id);
-      }
+      if (!live.has(id)) v.leave();
+      const hook = cast?.splashId === id && cast.stage !== 'flying' ? cast : null;
+      if (v.update(dtMs, { hull, hook, scared: sea.fight?.splashId === id }, view)) continue;
+      v.destroy();
+      this.spotViews.delete(id);
     }
   }
 
-  spotAt(id: number): { x: number; y: number } | undefined {
-    const v = this.spotViews.get(id);
-    return v ? { x: v.x, y: v.y } : undefined;
+  /** Рыбные места в кадре — ближайшие к центру (шейдер воды рисует не больше BOIL_SLOTS). */
+  boilSpots(view: Phaser.Geom.Rectangle): BoilSpot[] {
+    const d = (s: BoilSpot) => Math.hypot(s.x - view.centerX, s.y - view.centerY);
+    return [...this.spotViews.values()]
+      .map((v) => v.spot)
+      .filter((s) => s.level > 0 && isSeen(s, view))
+      .sort((a, b) => d(a) - d(b))
+      .slice(0, BOIL_SLOTS);
   }
 
   destroy(): void {
     for (const v of this.hazardViews.values()) v.destroy();
     for (const v of this.findingViews.values()) v.destroy();
-    for (const v of this.spotViews.values()) v.vanish();
+    for (const v of this.spotViews.values()) v.destroy();
     this.specks.destroy();
     this.rims.destroy();
-  }
-}
-
-/** Рыбное место: пульсирующие кольца, свечение и подпрыгивающие капли (рыба плещется). */
-class SpotView {
-  readonly x: number;
-  readonly y: number;
-  private readonly root: Phaser.GameObjects.Container;
-  private readonly glow: Phaser.GameObjects.Image;
-  private readonly drops: Phaser.GameObjects.Particles.ParticleEmitter;
-  private nextJump = 0;
-
-  constructor(
-    private readonly scene: Phaser.Scene,
-    s: Splash,
-    private readonly cfg: () => AnimConfig,
-  ) {
-    this.x = s.x;
-    this.y = s.y;
-    const c = cfg().fishSpot;
-    const foam = hex(TOKENS.color.foam);
-    this.glow = scene.add
-      .image(0, 0, FX_TEXTURES.soft)
-      .setTint(hex(TOKENS.color.glow))
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setScale((s.r * 1.6 * 2) / FX_SOFT_SIZE)
-      .setAlpha(0);
-    const rings = [0, 1, 2].map((i) => {
-      const ring = scene.add.image(0, 0, FX_TEXTURES.ring).setTint(foam).setAlpha(0);
-      scene.tweens.add({
-        targets: ring,
-        scale: { from: (s.r * 0.2) / FX_RING_RADIUS, to: (s.r * 1.1) / FX_RING_RADIUS },
-        alpha: { from: 0.55, to: 0 },
-        duration: c.ringMs,
-        delay: (i * c.ringMs) / 3,
-        repeat: -1,
-        ease: 'Sine.easeOut',
-      });
-      return ring;
-    });
-    this.root = scene.add
-      .container(s.x, s.y, [this.glow, ...rings])
-      .setDepth(DEPTH.spots)
-      .setScale(0.2)
-      .setAlpha(0);
-    scene.tweens.add({ targets: this.root, scale: 1, alpha: 1, duration: c.appearMs, ease: 'Back.easeOut' });
-    scene.tweens.add({ targets: this.glow, alpha: c.glowAlpha, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.drops = scene.add.particles(s.x, s.y, FX_TEXTURES.dot, {
-      emitting: false,
-      lifespan: { min: 380, max: 650 },
-      speed: { min: 50, max: 150 },
-      angle: { min: 200, max: 340 },
-      gravityY: 380,
-      scale: { start: 0.5, end: 0.12 },
-      alpha: { start: 0.95, end: 0 },
-      tint: foam,
-    });
-    this.drops.setDepth(DEPTH.spots + 0.1);
-    this.nextJump = pick(c.jumpEveryMs, Math.random());
-  }
-
-  update(dtMs: number): void {
-    this.nextJump -= dtMs;
-    if (this.nextJump <= 0) {
-      const c = this.cfg().fishSpot;
-      this.nextJump = pick(c.jumpEveryMs, Math.random());
-      const ox = (Math.random() - 0.5) * 60;
-      const oy = (Math.random() - 0.5) * 40;
-      this.drops.emitParticleAt(this.x + ox, this.y + oy, 4 + Math.floor(Math.random() * 7));
-    }
-  }
-
-  vanish(): void {
-    this.scene.tweens.add({
-      targets: this.root,
-      alpha: 0,
-      scale: 1.3,
-      duration: 600,
-      ease: 'Sine.easeIn',
-      onComplete: () => {
-        this.scene.tweens.killTweensOf(this.root.list);
-        this.root.destroy();
-      },
-    });
-    this.scene.time.delayedCall(900, () => this.drops.destroy());
   }
 }
 

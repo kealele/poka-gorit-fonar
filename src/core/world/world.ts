@@ -312,7 +312,7 @@ export class World {
   }
 
   /** Точка по полярным координатам: угол (0° — восток, по часовой на экране) и удалённость в секундах хода от причала. */
-  private polar(angleDeg: number, radiusSec: number): Vec {
+  polar(angleDeg: number, radiusSec: number): Vec {
     const r = this.dock.y + radiusSec * this.b.boat.maxSpeed;
     const a = (angleDeg * Math.PI) / 180;
     return { x: this.island.x + Math.cos(a) * r, y: this.island.y + Math.sin(a) * r };

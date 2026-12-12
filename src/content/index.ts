@@ -1,4 +1,5 @@
 import type { GameContent } from '@core/content/types';
+import { DEPTHS } from './depths';
 import { FIGURES } from './figures';
 import { FINDINGS } from './findings';
 import { FISH } from './fish';
@@ -21,6 +22,7 @@ export const CONTENT: GameContent = {
   places: PLACES,
   island: ISLAND,
   hazardShapes: HAZARD_SHAPES,
+  depths: DEPTHS,
   holds: HOLDS,
 };
 
