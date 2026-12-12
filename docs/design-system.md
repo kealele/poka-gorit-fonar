@@ -10,7 +10,7 @@
 |---|---|---|
 | Токены | `src/ui/tokens.ts` | цвета, шрифты, роли типографики, отступы, радиусы, тени, движение, слои, раскладка |
 | CSS-переменные | `applyTokens()` | `--color-*`, `--font-*`, `--type-<роль>-font/-size/-line`, `--space-*`, `--radius-*`, `--shadow-*`, `--motion-*`, `--z-*`, `--touch-min` |
-| Ассеты в CSS | `src/ui/assetVars.ts` | `--shape-button` (маска формы кнопки), `--asset-lantern-frame`, `--asset-hold-wood`, `--asset-hold-cell`, `--asset-dock-arrow` |
+| Ассеты в CSS | `src/ui/assetVars.ts` | `--shape-button` (маска формы кнопки), `--asset-lantern-frame`, `--asset-hold-wood`, `--asset-hold-cell` |
 | Стили | `src/ui/styles.css` | компоненты и экраны; **только** `var(--…)`, без цветов и шрифтов литералами (тест `tests/ui.test.ts`) |
 | Компоненты | `src/ui/components/` | кнопка, окно, плашки, панель, иконка/хоткей, кнопка HUD, подсказки, деньги, фонарь, стик |
 | Экраны | `src/ui/screens/` | HUD, окна моря, трюм, пауза — собираются только из компонентов |
@@ -72,6 +72,7 @@
 | `Hint`, `CursorHint` | `hint.ts`, `cursorHint.ts` | подсказка внизу (панель `tip`, роль `hint`) и у курсора (тускнеет, если сюда нельзя) |
 | `MoneyCounter` | `moneyCounter.ts` | «докрутка» числа; прибыль — жёлтая вспышка, трата — красная |
 | `LanternBar` | `lanternBar.ts` | рамка со стрелками (SVG или процедурная), заливка, фонарь; < 20% — «дышит» |
+| `DockArrow` | `dockArrow.ts` | стрелка указателя на причал: ореол + стрелка (`ui.nav.*`), края текут; `point(градусы)` |
 | `VirtualStick` | `virtualStick.ts` | только тач: под пальцем в нижней левой четверти |
 
 **Правила.** Экран не задаёт свои цвета, шрифты и кнопки — берёт компоненты. Новый вид кнопки — вариант в `button()` + CSS `.btn--<вариант>`
@@ -155,5 +156,5 @@
 ## Ассеты интерфейса
 
 Реестр — `src/assets/manifest.ts`, скилл `assets-and-design`. Экспорт автора ждут (п. 3.1): `ui.panel.tip.*`,
-`ui.icon.mouse-lmb`, `ui.dock.arrow`. Положить файл и указать путь
+`ui.icon.mouse-lmb`. Положить файл и указать путь
 в манифесте — компонент сам переключится с заглушки (классы `has-*`).

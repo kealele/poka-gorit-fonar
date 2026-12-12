@@ -11,9 +11,10 @@ import { panel } from '../components/panel';
 import { Toasts } from '../components/toast';
 import { VirtualStick } from '../components/virtualStick';
 import { h } from '../dom';
+import { DockPointer } from './dockPointer';
 import { HoldPanel } from './holdPanel';
 import { PauseWindow } from './pauseWindow';
-import { DockPointer, FindingWindow, LootWindow, NightSummary, QuestsPanel } from './seaWindows';
+import { FindingWindow, LootWindow, NightSummary, QuestsPanel } from './seaWindows';
 
 /** Режим HUD: в море — всё; вываживание — только деньги и подсказка (Figma); улов — деньги и трюм; скрыт — заставки. */
 export type HudMode = 'sea' | 'reel' | 'loot' | 'hidden';
@@ -27,7 +28,11 @@ export class Hud {
   readonly el: HTMLElement;
   readonly hint = new Hint();
   readonly cursorHint = new CursorHint(TEXTS.hints.cast);
-  readonly dockPointer = new DockPointer();
+  readonly dockPointer = new DockPointer({
+    panels: () => [...this.el.querySelectorAll('.hud__zone, .hud__money, .hud__dock, .hud__quests, .hud__hold')],
+    lantern: () => this.lantern.el,
+    hint: () => (this.hint.visible ? this.hint.el : null),
+  });
   readonly holdPanel: HoldPanel;
   readonly loot: LootWindow;
   readonly summary: NightSummary;

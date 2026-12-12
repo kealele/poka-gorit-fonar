@@ -15,6 +15,10 @@ export class Hint {
     this.hide();
   }
 
+  get visible(): boolean {
+    return this.el.classList.contains('is-visible');
+  }
+
   show(text: string, iconId?: string): void {
     this.text.textContent = text;
     this.iconSlot.replaceChildren(...(iconId ? [icon(iconId)] : []));

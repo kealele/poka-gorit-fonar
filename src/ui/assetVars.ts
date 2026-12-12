@@ -13,7 +13,6 @@ const CSS_ASSETS: Record<string, { id: string; mode: 'mask' | 'stretch' | 'url' 
   '--asset-lantern-glass': { id: 'ui.lantern.glass', mode: 'url' },
   '--asset-hold-wood': { id: 'ui.hold.wood', mode: 'stretch' },
   '--asset-hold-cell': { id: 'ui.hold.cell', mode: 'stretch' },
-  '--asset-dock-arrow': { id: 'ui.dock.arrow', mode: 'url' },
 };
 
 export function applyAssetVars(root: HTMLElement = document.documentElement): void {

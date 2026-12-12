@@ -1,7 +1,6 @@
 import { TEXTS } from '@content/texts';
 import type { GameModel } from '@core/model/game';
 import { assetUrl } from '../../assets/registry';
-import { hasUiAsset } from '../assetVars';
 import { button } from '../components/button';
 import { panel } from '../components/panel';
 import { ModalWindow } from '../components/window';
@@ -174,55 +173,5 @@ export class QuestsPanel {
   setOpen(v: boolean): void {
     if (v) this.render();
     this.el.classList.toggle('is-open', v);
-  }
-}
-
-/**
- * Указатель на причал (G, макет «Общий-указатель-причала»): стрелка на краю экрана к причалу и «Причал / 250м».
- * Когда причал на экране — метка над ним. Координаты приходят из сцены каждый кадр (CSS-пиксели окна).
- */
-export class DockPointer {
-  readonly el: HTMLElement;
-  private readonly arrow: HTMLElement;
-  private readonly meters: HTMLElement;
-  private visible = false;
-
-  constructor() {
-    this.arrow = h('div.dock-pointer__arrow');
-    if (hasUiAsset('ui.dock.arrow')) this.arrow.classList.add('has-asset');
-    this.meters = h('div.dock-pointer__meters');
-    this.el = h('div.dock-pointer', {}, h('div.dock-pointer__label', {}, TEXTS.hud.dock), this.meters, this.arrow);
-  }
-
-  setEnabled(v: boolean): void {
-    this.visible = v;
-    this.el.classList.toggle('is-visible', v);
-  }
-
-  /** x, y — точка причала на экране (может быть за краем); meters — расстояние. */
-  update(x: number, y: number, meters: number): void {
-    if (!this.visible) return;
-    const W = window.innerWidth;
-    const H = window.innerHeight;
-    const margin = Math.min(W, H) * 0.09;
-    const onScreen = x > margin && x < W - margin && y > margin && y < H - margin;
-    let px = x;
-    let py = y;
-    let angle = 90;
-    if (!onScreen) {
-      // Луч из центра экрана к причалу — до рамки с отступом.
-      const cx = W / 2;
-      const cy = H / 2;
-      const dx = x - cx;
-      const dy = y - cy;
-      const k = Math.min((W / 2 - margin) / Math.abs(dx || 1e-6), (H / 2 - margin) / Math.abs(dy || 1e-6));
-      px = cx + dx * k;
-      py = cy + dy * k;
-      angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-    } else py = y - margin * 0.9;
-    this.el.style.transform = `translate(${px}px, ${py}px)`;
-    this.arrow.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
-    this.el.classList.toggle('is-onscreen', onScreen);
-    this.meters.textContent = TEXTS.hud.meters(meters);
   }
 }

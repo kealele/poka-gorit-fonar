@@ -9,6 +9,7 @@ import { assetIds, assetUrl } from '../../assets/registry';
 import { hasUiAsset } from '../assetVars';
 import { button } from '../components/button';
 import { CursorHint } from '../components/cursorHint';
+import { DockArrow } from '../components/dockArrow';
 import { Hint } from '../components/hint';
 import { hudButton } from '../components/hudButton';
 import { icon, keycap } from '../components/icon';
@@ -262,6 +263,12 @@ function hudParts(): HTMLElement {
       hb('small', 'ui.icon.dock', 'G', 'is-active'),
       hb('small', 'ui.icon.quests', 'Q', 'is-hover'),
       hb('circle', 'ui.icon.bag', 'B', '', true),
+      // Стрелка указателя на причал: вниз, вниз-влево, влево, вверх.
+      ...[90, 135, 180, 270].map((deg) => {
+        const a = new DockArrow();
+        a.point(deg);
+        return h('div.ds__icon-cell', { style: 'width:60px;height:60px;display:grid;place-items:center' }, a.el);
+      }),
     ),
     h('div.ds__row', {}, keycap('G'), keycap('Enter'), keycap('Esc'), h('span.type-caption.text-muted', {}, 'Хоткеи видны только на ПК.')),
     h(

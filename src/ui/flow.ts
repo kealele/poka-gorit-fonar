@@ -59,9 +59,13 @@ const PENDING = new Map<string, Promise<Shape | null>>();
 const LIVE = new Set<Live>();
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-/** Подложки, которые текут: панели, кнопки окон (форма как маска), хоткей, оба слоя курсора. Иконки — нет. */
+/** Подложки, которые текут: панели, кнопки окон (форма как маска), хоткей, оба слоя курсора и стрелки на причал. Иконки — нет. */
 export const isFlowAsset = (id: string): boolean =>
-  id.startsWith('ui.panel.') || id.startsWith('ui.button.') || id.startsWith('ui.cursor.') || id === 'ui.keycap';
+  id.startsWith('ui.panel.') ||
+  id.startsWith('ui.button.') ||
+  id.startsWith('ui.cursor.') ||
+  id.startsWith('ui.nav.') ||
+  id === 'ui.keycap';
 
 const key = (id: string, mode: FlowMode) => `${mode}:${id}`;
 const staticUrl = (id: string, mode: FlowMode) => (mode === 'mask' ? maskUrl(id) : (stretchUrl(id) ?? assetUrl(id)));

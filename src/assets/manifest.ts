@@ -231,8 +231,10 @@ export const MANIFEST = {
   'ui.hold.wood': ui('ui/blocks/inventory/inventory-texture.png'),
   /** Клетка трюма (автор, 2026-12-12): 68×68 — клетка 64×64 с запасом 2 px под рваный край. */
   'ui.hold.cell': ui('ui/blocks/inventory/item-slot.svg'),
-  /** Стрелка указателя на причал (≈ 29×32, смотрит вправо). */
-  'ui.dock.arrow': ui(null),
+  // Стрелка указателя на причал (автор, 2026-12-12), два слоя: полупрозрачный ореол + стрелка. На картинке кончик
+  // смотрит ВНИЗ-ВЛЕВО (120°) — размеры, поворот и центр — DOCK_ARROW в src/ui/components/dockArrow.ts.
+  'ui.nav.back': ui('ui/blocks/nav/nav-back.svg'),
+  'ui.nav.front': ui('ui/blocks/nav/nav-front.svg'),
 
   // ---------- Рыбы (assets/fish, 658×380) ----------
   'fish.herring': { kind: 'image', file: 'fish/Property 1=01 — Сельдь 1.webp' },

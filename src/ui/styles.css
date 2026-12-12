@@ -1318,51 +1318,46 @@ button {
 }
 
 /* ================= Указатель на причал (G, макет «Общий-указатель-причала») ================= */
+/* Точка — центр стрелки; подпись сдвигает внутрь экрана screens/dockPointer.ts. */
 .dock-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: opacity var(--motion-base) var(--motion-ease);
+  will-change: transform;
+}
+
+.dock-pointer__text {
   position: absolute;
   left: 0;
   top: 0;
   display: grid;
   justify-items: center;
   gap: calc(2 * var(--u));
-  margin-left: calc(-40 * var(--u));
-  margin-top: calc(-40 * var(--u));
-  width: calc(80 * var(--u));
   font-family: var(--type-label-font);
   font-size: var(--type-label-size);
   letter-spacing: var(--type-label-tracking);
   line-height: var(--type-label-line);
+  white-space: nowrap;
   text-shadow: var(--shadow-text-on-water);
-  opacity: 0;
-  transition: opacity var(--motion-base) var(--motion-ease);
-  will-change: transform;
 }
 
 .dock-pointer.is-visible {
   opacity: 1;
 }
 
-.dock-pointer__arrow {
+/* Точка — центр стрелки; размеры слоёв и поворот задаёт components/dockArrow.ts. */
+.dock-arrow {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+.dock-arrow__body {
   position: absolute;
-  left: 50%;
-  top: calc(100% + 18 * var(--u));
-  width: calc(29 * var(--u));
-  height: calc(32 * var(--u));
-  background: var(--color-money);
-  clip-path: polygon(0 0, 100% 50%, 0 100%, 22% 50%);
-  filter: drop-shadow(var(--shadow-glow-money));
-  animation: dock-arrow 1.6s var(--motion-ease-in-out) infinite;
-}
-
-.dock-pointer__arrow.has-asset {
-  background: var(--asset-dock-arrow) center / contain no-repeat;
-  clip-path: none;
-}
-
-@keyframes dock-arrow {
-  50% {
-    opacity: 0.7;
-  }
 }
 
 /* ================= Поручения (Q) ================= */
@@ -2330,8 +2325,9 @@ button {
 .debug-toggle {
   position: fixed;
   top: calc(8px + var(--safe-top));
-  left: 50%;
-  transform: translateX(-50%) translateY(calc(170 * var(--u)));
+  /* Под полосой фонаря, правее центра: прямо под фонарём встаёт указатель на причал. */
+  left: calc(50% + 260 * var(--u));
+  transform: translateX(-50%) translateY(calc(130 * var(--u)));
   width: 36px;
   height: 36px;
   border-radius: 50%;
